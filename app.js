@@ -4077,5 +4077,5 @@ function exportToPDF(isAdmin = false) {
         });
     }
     
-    doc.save(`${filenamePrefix}_Report_${startDate}_to_${endDate}.pdf`);}
+    doc.save(`${filenamePrefix}_Report_${startDate}_to_${endDate}.pdf`);
 }
