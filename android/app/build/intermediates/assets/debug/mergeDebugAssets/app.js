@@ -4175,21 +4175,18 @@ function initTestTracker() {
             test.totalMarks = total;
             saveToLocalStorage('tests');
 
-            marksModal.classList.add('hide');
-            marksModal.style.display = 'none';
+            marksModal.classList.remove('show');
             renderTestsView();
         });
     }
 
     if (btnCloseMarksModal && marksModal) {
         btnCloseMarksModal.addEventListener('click', () => {
-            marksModal.classList.add('hide');
-            marksModal.style.display = 'none';
+            marksModal.classList.remove('show');
         });
         marksModal.addEventListener('click', (e) => {
             if (e.target.id === 'test-marks-modal') {
-                marksModal.classList.add('hide');
-                marksModal.style.display = 'none';
+                marksModal.classList.remove('show');
             }
         });
     }
@@ -4272,8 +4269,7 @@ function renderTestsView() {
                 obtainedInput.value = test.marksObtained !== null ? test.marksObtained : '';
                 totalInput.value = test.marksObtained !== null ? test.totalMarks : '';
                 
-                modal.classList.remove('hide');
-                modal.style.display = 'flex';
+                modal.classList.add('show');
                 obtainedInput.focus();
             }
         });
