@@ -4250,20 +4250,14 @@ function renderTestsView() {
             <td style="padding: 12px 8px; text-align: center;"><span class="badge ${badgeClass}">${statusText}</span></td>
             <td style="padding: 12px 8px; text-align: right;">
                 <div style="display: flex; justify-content: flex-end; gap: 8px;">
-                    <button class="btn btn-secondary btn-update-marks" data-id="${t.id}" style="padding: 4px 8px; min-height: 0; font-size: 0.75rem; border-radius: 6px;"><i class="fa-solid fa-pen-to-square"></i> Enter Marks</button>
-                    <button class="btn btn-secondary btn-delete-test" data-id="${t.id}" style="padding: 4px 8px; min-height: 0; font-size: 0.75rem; border-radius: 6px; color: #ef4444;" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                    <button class="btn btn-secondary btn-update-marks" style="padding: 4px 8px; min-height: 0; font-size: 0.75rem; border-radius: 6px;"><i class="fa-solid fa-pen-to-square"></i> Enter Marks</button>
+                    <button class="btn btn-secondary btn-delete-test" style="padding: 4px 8px; min-height: 0; font-size: 0.75rem; border-radius: 6px; color: #ef4444;" title="Delete"><i class="fa-solid fa-trash"></i></button>
                 </div>
             </td>
         `;
 
-        tbody.appendChild(tr);
-    });
-
-    // Add listeners to list action buttons
-    document.querySelectorAll('.btn-update-marks').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const testId = e.currentTarget.getAttribute('data-id');
-            const test = AppState.tests.find(t => t.id === testId);
+        tr.querySelector('.btn-update-marks').addEventListener('click', () => {
+            const test = (AppState.tests || []).find(x => x.id === t.id);
             if (!test) return;
 
             const modal = document.getElementById('test-marks-modal');
@@ -4283,17 +4277,16 @@ function renderTestsView() {
                 obtainedInput.focus();
             }
         });
-    });
 
-    document.querySelectorAll('.btn-delete-test').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const testId = e.currentTarget.getAttribute('data-id');
+        tr.querySelector('.btn-delete-test').addEventListener('click', () => {
             if (confirm("Are you sure you want to delete this test record?")) {
-                AppState.tests = AppState.tests.filter(t => t.id !== testId);
+                AppState.tests = (AppState.tests || []).filter(x => x.id !== t.id);
                 saveToLocalStorage('tests');
                 renderTestsView();
             }
         });
+
+        tbody.appendChild(tr);
     });
 }
 
