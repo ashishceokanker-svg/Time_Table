@@ -4126,9 +4126,8 @@ function initTestTracker() {
             const subject = document.getElementById('test-subject').value.trim();
             const name = document.getElementById('test-name').value.trim();
             const date = document.getElementById('test-date').value;
-            const total = parseInt(document.getElementById('test-total-marks').value, 10);
 
-            if (!subject || !name || !date || isNaN(total) || total <= 0) {
+            if (!subject || !name || !date) {
                 alert("Please fill in all fields with valid values.");
                 return;
             }
@@ -4139,7 +4138,7 @@ function initTestTracker() {
                 subject,
                 examName: name,
                 examDate: date,
-                totalMarks: total,
+                totalMarks: 100, // Default placeholder, updated during results entry
                 marksObtained: null
             };
 
@@ -4157,20 +4156,23 @@ function initTestTracker() {
             e.preventDefault();
             const testId = document.getElementById('update-test-id').value;
             const obtainedVal = document.getElementById('update-test-obtained').value;
+            const totalVal = document.getElementById('update-test-total').value;
             
-            if (!testId || obtainedVal === '') return;
+            if (!testId || obtainedVal === '' || totalVal === '') return;
 
             const obtained = parseInt(obtainedVal, 10);
+            const total = parseInt(totalVal, 10);
             const test = AppState.tests.find(t => t.id === testId);
 
             if (!test) return;
 
-            if (isNaN(obtained) || obtained < 0 || obtained > test.totalMarks) {
-                alert(`Please enter a valid score between 0 and ${test.totalMarks}.`);
+            if (isNaN(obtained) || obtained < 0 || isNaN(total) || total <= 0 || obtained > total) {
+                alert(`Please enter a valid obtained score (0 to ${total}) and total marks.`);
                 return;
             }
 
             test.marksObtained = obtained;
+            test.totalMarks = total;
             saveToLocalStorage('tests');
 
             marksModal.classList.add('hide');
@@ -4231,6 +4233,10 @@ function renderTestsView() {
             ? `${Math.round((t.marksObtained / t.totalMarks) * 100)}%`
             : '-';
 
+        const totalDisplay = (t.marksObtained !== null && t.marksObtained !== undefined)
+            ? t.totalMarks
+            : '-';
+
         const tr = document.createElement('tr');
         tr.style.borderBottom = '1px solid var(--border-color)';
         
@@ -4238,13 +4244,13 @@ function renderTestsView() {
             <td style="padding: 12px 8px; font-weight: 500; color: var(--text-primary);">${escapeHtml(t.subject)}</td>
             <td style="padding: 12px 8px; color: var(--text-primary);">${escapeHtml(t.examName)}</td>
             <td style="padding: 12px 8px; color: var(--text-secondary);">${t.examDate}</td>
-            <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${t.totalMarks}</td>
+            <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${totalDisplay}</td>
             <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${t.marksObtained !== null ? t.marksObtained : '-'}</td>
             <td style="padding: 12px 8px; text-align: center; color: var(--accent-primary); font-weight: 700;">${percent}</td>
             <td style="padding: 12px 8px; text-align: center;"><span class="badge ${badgeClass}">${statusText}</span></td>
             <td style="padding: 12px 8px; text-align: right;">
                 <div style="display: flex; justify-content: flex-end; gap: 8px;">
-                    <button class="btn btn-secondary btn-update-marks" data-id="${t.id}" style="padding: 4px 8px; min-height: 0; font-size: 0.75rem; border-radius: 6px;"><i class="fa-solid fa-pen-to-square"></i> Update Marks</button>
+                    <button class="btn btn-secondary btn-update-marks" data-id="${t.id}" style="padding: 4px 8px; min-height: 0; font-size: 0.75rem; border-radius: 6px;"><i class="fa-solid fa-pen-to-square"></i> Enter Marks</button>
                     <button class="btn btn-secondary btn-delete-test" data-id="${t.id}" style="padding: 4px 8px; min-height: 0; font-size: 0.75rem; border-radius: 6px; color: #ef4444;" title="Delete"><i class="fa-solid fa-trash"></i></button>
                 </div>
             </td>
@@ -4263,15 +4269,14 @@ function renderTestsView() {
             const modal = document.getElementById('test-marks-modal');
             const idInput = document.getElementById('update-test-id');
             const infoDiv = document.getElementById('update-test-info');
-            const maxLabel = document.getElementById('update-test-max-lbl');
             const obtainedInput = document.getElementById('update-test-obtained');
+            const totalInput = document.getElementById('update-test-total');
 
-            if (modal && idInput && infoDiv && maxLabel && obtainedInput) {
+            if (modal && idInput && infoDiv && obtainedInput && totalInput) {
                 idInput.value = test.id;
                 infoDiv.textContent = `${test.subject} - ${test.examName}`;
-                maxLabel.textContent = test.totalMarks;
-                obtainedInput.max = test.totalMarks;
                 obtainedInput.value = test.marksObtained !== null ? test.marksObtained : '';
+                totalInput.value = test.marksObtained !== null ? test.totalMarks : '';
                 
                 modal.classList.remove('hide');
                 modal.style.display = 'flex';
@@ -4290,5 +4295,15 @@ function renderTestsView() {
             }
         });
     });
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return str.toString()
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;')
+              .replace(/"/g, '&quot;')
+              .replace(/'/g, '&#039;');
 }
 
