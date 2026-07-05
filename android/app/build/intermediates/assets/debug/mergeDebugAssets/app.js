@@ -7,6 +7,7 @@
 const AppState = {
     timetable: [],
     logs: [],
+    tests: [],
     users: [],
     currentUser: null,
     theme: 'dark',
@@ -34,6 +35,13 @@ const AppState = {
             return this.logs;
         }
         return this.logs.filter(l => l.username === this.currentUser.username);
+    },
+    get userTests() {
+        if (!this.currentUser) return [];
+        if (this.currentUser.role === 'admin' || this.currentUser.username === 'admin') {
+            return this.tests;
+        }
+        return this.tests.filter(t => t.username === this.currentUser.username);
     }
 };
 
@@ -178,6 +186,13 @@ function initApp() {
         AppState.theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
     }
 
+    const savedTests = localStorage.getItem('anti_gravity_tests');
+    if (savedTests) {
+        AppState.tests = JSON.parse(savedTests);
+    } else {
+        AppState.tests = [];
+    }
+
     // 4. Apply theme
     document.documentElement.setAttribute('data-theme', AppState.theme);
     updateThemeToggleUI();
@@ -237,6 +252,13 @@ function saveToLocalStorage(key) {
                 console.warn("Storage quota warning for users:", e);
             }
             saveToDatabase('users', AppState.users);
+        } else if (key === 'tests') {
+            try {
+                localStorage.setItem('anti_gravity_tests', JSON.stringify(AppState.tests));
+            } catch (e) {
+                console.warn("Storage quota warning for tests:", e);
+            }
+            saveToDatabase('tests', AppState.tests);
         } else if (key === 'current_user') {
             if (AppState.currentUser) {
                 try {
@@ -303,6 +325,10 @@ async function loadDatabase() {
             AppState.logs = data.logs;
             localStorage.setItem('anti_gravity_logs', JSON.stringify(AppState.logs));
         }
+        if (data.tests && Array.isArray(data.tests)) {
+            AppState.tests = data.tests;
+            localStorage.setItem('anti_gravity_tests', JSON.stringify(AppState.tests));
+        }
         
         console.log('Successfully synced state with cloud database.');
         
@@ -341,6 +367,7 @@ function setupEventListeners() {
     document.getElementById('nav-timetable').addEventListener('click', () => switchView('timetable'));
     document.getElementById('nav-logs').addEventListener('click', () => switchView('logs'));
     document.getElementById('nav-reports').addEventListener('click', () => switchView('reports'));
+    document.getElementById('nav-test').addEventListener('click', () => switchView('test'));
     document.getElementById('nav-admin').addEventListener('click', () => switchView('admin'));
     document.getElementById('nav-contact').addEventListener('click', () => switchView('contact'));
 
@@ -601,6 +628,7 @@ function setupEventListeners() {
     // Initialize timeframe filters for grids
     initTimeframeFilters();
     initReportsTimeframeFilters();
+    initTestTracker();
 }
 
 function setupAuthEvents() {
@@ -1017,6 +1045,10 @@ function switchView(viewName) {
     } else if (viewName === 'admin') {
         loadDatabase().then(() => {
             renderAdminView();
+        });
+    } else if (viewName === 'test') {
+        loadDatabase().then(() => {
+            renderTestsView();
         });
     }
 }
@@ -4079,3 +4111,184 @@ function exportToPDF(isAdmin = false) {
     
     doc.save(`${filenamePrefix}_Report_${startDate}_to_${endDate}.pdf`);
 }
+
+function initTestTracker() {
+    const addTestForm = document.getElementById('form-add-test');
+    const updateMarksForm = document.getElementById('form-update-marks');
+    const marksModal = document.getElementById('test-marks-modal');
+    const btnCloseMarksModal = document.getElementById('btn-close-marks-modal');
+
+    if (addTestForm) {
+        addTestForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!AppState.currentUser) return;
+
+            const subject = document.getElementById('test-subject').value.trim();
+            const name = document.getElementById('test-name').value.trim();
+            const date = document.getElementById('test-date').value;
+            const total = parseInt(document.getElementById('test-total-marks').value, 10);
+
+            if (!subject || !name || !date || isNaN(total) || total <= 0) {
+                alert("Please fill in all fields with valid values.");
+                return;
+            }
+
+            const newTest = {
+                id: 'test_' + Date.now() + Math.random().toString(36).substr(2, 5),
+                username: AppState.currentUser.username,
+                subject,
+                examName: name,
+                examDate: date,
+                totalMarks: total,
+                marksObtained: null
+            };
+
+            if (!AppState.tests) AppState.tests = [];
+            AppState.tests.push(newTest);
+            saveToLocalStorage('tests');
+            
+            addTestForm.reset();
+            renderTestsView();
+        });
+    }
+
+    if (updateMarksForm && marksModal) {
+        updateMarksForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const testId = document.getElementById('update-test-id').value;
+            const obtainedVal = document.getElementById('update-test-obtained').value;
+            
+            if (!testId || obtainedVal === '') return;
+
+            const obtained = parseInt(obtainedVal, 10);
+            const test = AppState.tests.find(t => t.id === testId);
+
+            if (!test) return;
+
+            if (isNaN(obtained) || obtained < 0 || obtained > test.totalMarks) {
+                alert(`Please enter a valid score between 0 and ${test.totalMarks}.`);
+                return;
+            }
+
+            test.marksObtained = obtained;
+            saveToLocalStorage('tests');
+
+            marksModal.classList.add('hide');
+            marksModal.style.display = 'none';
+            renderTestsView();
+        });
+    }
+
+    if (btnCloseMarksModal && marksModal) {
+        btnCloseMarksModal.addEventListener('click', () => {
+            marksModal.classList.add('hide');
+            marksModal.style.display = 'none';
+        });
+        marksModal.addEventListener('click', (e) => {
+            if (e.target.id === 'test-marks-modal') {
+                marksModal.classList.add('hide');
+                marksModal.style.display = 'none';
+            }
+        });
+    }
+}
+
+function renderTestsView() {
+    const tbody = document.getElementById('test-list-tbody');
+    const emptyState = document.getElementById('test-empty-state');
+    
+    if (!tbody || !emptyState) return;
+
+    tbody.innerHTML = '';
+    const userTests = AppState.userTests || [];
+
+    if (userTests.length === 0) {
+        emptyState.style.display = 'block';
+        return;
+    } else {
+        emptyState.style.display = 'none';
+    }
+
+    // Sort by date ascending so upcoming tests appear first
+    userTests.sort((a, b) => new Date(a.examDate) - new Date(b.examDate));
+
+    const todayIndia = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+    const todayStr = `${todayIndia.getFullYear()}-${String(todayIndia.getMonth() + 1).padStart(2, '0')}-${String(todayIndia.getDate()).padStart(2, '0')}`;
+
+    userTests.forEach(t => {
+        let statusText = 'Upcoming';
+        let badgeClass = 'badge-upcoming';
+
+        if (t.marksObtained !== null && t.marksObtained !== undefined) {
+            statusText = 'Completed';
+            badgeClass = 'badge-completed';
+        } else if (t.examDate < todayStr) {
+            statusText = 'Awaiting Result';
+            badgeClass = 'badge-awaiting';
+        }
+
+        const percent = (t.marksObtained !== null && t.marksObtained !== undefined)
+            ? `${Math.round((t.marksObtained / t.totalMarks) * 100)}%`
+            : '-';
+
+        const tr = document.createElement('tr');
+        tr.style.borderBottom = '1px solid var(--border-color)';
+        
+        tr.innerHTML = `
+            <td style="padding: 12px 8px; font-weight: 500; color: var(--text-primary);">${escapeHtml(t.subject)}</td>
+            <td style="padding: 12px 8px; color: var(--text-primary);">${escapeHtml(t.examName)}</td>
+            <td style="padding: 12px 8px; color: var(--text-secondary);">${t.examDate}</td>
+            <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${t.totalMarks}</td>
+            <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${t.marksObtained !== null ? t.marksObtained : '-'}</td>
+            <td style="padding: 12px 8px; text-align: center; color: var(--accent-primary); font-weight: 700;">${percent}</td>
+            <td style="padding: 12px 8px; text-align: center;"><span class="badge ${badgeClass}">${statusText}</span></td>
+            <td style="padding: 12px 8px; text-align: right;">
+                <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                    <button class="btn btn-secondary btn-update-marks" data-id="${t.id}" style="padding: 4px 8px; min-height: 0; font-size: 0.75rem; border-radius: 6px;"><i class="fa-solid fa-pen-to-square"></i> Update Marks</button>
+                    <button class="btn btn-secondary btn-delete-test" data-id="${t.id}" style="padding: 4px 8px; min-height: 0; font-size: 0.75rem; border-radius: 6px; color: #ef4444;" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            </td>
+        `;
+
+        tbody.appendChild(tr);
+    });
+
+    // Add listeners to list action buttons
+    document.querySelectorAll('.btn-update-marks').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const testId = e.currentTarget.getAttribute('data-id');
+            const test = AppState.tests.find(t => t.id === testId);
+            if (!test) return;
+
+            const modal = document.getElementById('test-marks-modal');
+            const idInput = document.getElementById('update-test-id');
+            const infoDiv = document.getElementById('update-test-info');
+            const maxLabel = document.getElementById('update-test-max-lbl');
+            const obtainedInput = document.getElementById('update-test-obtained');
+
+            if (modal && idInput && infoDiv && maxLabel && obtainedInput) {
+                idInput.value = test.id;
+                infoDiv.textContent = `${test.subject} - ${test.examName}`;
+                maxLabel.textContent = test.totalMarks;
+                obtainedInput.max = test.totalMarks;
+                obtainedInput.value = test.marksObtained !== null ? test.marksObtained : '';
+                
+                modal.classList.remove('hide');
+                modal.style.display = 'flex';
+                obtainedInput.focus();
+            }
+        });
+    });
+
+    document.querySelectorAll('.btn-delete-test').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const testId = e.currentTarget.getAttribute('data-id');
+            if (confirm("Are you sure you want to delete this test record?")) {
+                AppState.tests = AppState.tests.filter(t => t.id !== testId);
+                saveToLocalStorage('tests');
+                renderTestsView();
+            }
+        });
+    });
+}
+

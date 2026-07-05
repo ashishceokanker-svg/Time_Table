@@ -58,6 +58,10 @@
                         <i class="fa-solid fa-chart-line"></i>
                         <span>Reports</span>
                     </li>
+                    <li class="nav-item" data-view="test" id="nav-test">
+                        <i class="fa-solid fa-graduation-cap"></i>
+                        <span>Test</span>
+                    </li>
                     <li class="nav-item hide" data-view="admin" id="nav-admin">
                         <i class="fa-solid fa-user-shield"></i>
                         <span>Admin Panel</span>
@@ -827,6 +831,70 @@
                 </div>
             </section>
 
+            <!-- Test View -->
+            <section id="view-test" class="content-view">
+                <div class="test-page-header" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+                    <div>
+                        <h2 style="font-size: 1.5rem; font-weight: 700; margin: 0;">School Test & Marks Tracker</h2>
+                        <p class="text-secondary" style="font-size: 0.8rem; margin: 4px 0 0 0;">Schedule upcoming tests, track status, and record your obtained marks</p>
+                    </div>
+                </div>
+
+                <div class="grid-2-col" style="display: grid; grid-template-columns: 1fr 2fr; gap: 24px; align-items: start;">
+                    <!-- Schedule Form -->
+                    <div class="card" style="padding: 24px;">
+                        <h3 style="margin-top: 0; margin-bottom: 20px; font-size: 1.1rem; font-weight: 600; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-calendar-plus" style="color: var(--accent-primary);"></i> Schedule New Test</h3>
+                        <form id="form-add-test" style="display: flex; flex-direction: column; gap: 16px; margin: 0;">
+                            <div class="form-group" style="margin: 0;">
+                                <label for="test-subject" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary);">Subject</label>
+                                <input type="text" id="test-subject" placeholder="e.g. Mathematics, Science" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-app-darker); color: var(--text-primary); font-size: 0.85rem; outline: none;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label for="test-name" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary);">Exam Name</label>
+                                <input type="text" id="test-name" placeholder="e.g. Unit Test 1, Half-Yearly" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-app-darker); color: var(--text-primary); font-size: 0.85rem; outline: none;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label for="test-date" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary);">Exam Date</label>
+                                <input type="date" id="test-date" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-app-darker); color: var(--text-primary); font-size: 0.85rem; outline: none;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label for="test-total-marks" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary);">Total Marks</label>
+                                <input type="number" id="test-total-marks" min="1" placeholder="e.g. 50, 100" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-app-darker); color: var(--text-primary); font-size: 0.85rem; outline: none;">
+                            </div>
+                            <button type="submit" class="btn btn-primary" style="margin-top: 8px; width: 100%; justify-content: center;"><i class="fa-solid fa-plus"></i> Schedule Test</button>
+                        </form>
+                    </div>
+
+                    <!-- Tests List -->
+                    <div class="card" style="padding: 24px; min-height: 400px; display: flex; flex-direction: column;">
+                        <h3 style="margin-top: 0; margin-bottom: 20px; font-size: 1.1rem; font-weight: 600; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-list-check" style="color: var(--accent-primary);"></i> Test Records & History</h3>
+                        <div style="flex-grow: 1; overflow-x: auto;">
+                            <table class="table" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem;">
+                                <thead>
+                                    <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-secondary); font-weight: 600;">
+                                        <th style="padding: 12px 8px;">Subject</th>
+                                        <th style="padding: 12px 8px;">Exam Name</th>
+                                        <th style="padding: 12px 8px;">Date</th>
+                                        <th style="padding: 12px 8px; text-align: center;">Total</th>
+                                        <th style="padding: 12px 8px; text-align: center;">Obtained</th>
+                                        <th style="padding: 12px 8px; text-align: center;">Percent</th>
+                                        <th style="padding: 12px 8px; text-align: center;">Status</th>
+                                        <th style="padding: 12px 8px; text-align: right;">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="test-list-tbody">
+                                    <!-- Dynamic test records -->
+                                </tbody>
+                            </table>
+                            <div id="test-empty-state" style="padding: 40px 0; text-align: center; color: var(--text-secondary); display: none;">
+                                <i class="fa-solid fa-graduation-cap" style="font-size: 2.5rem; margin-bottom: 12px; opacity: 0.5;"></i>
+                                <p style="margin: 0; font-size: 0.9rem;">No scheduled tests yet. Fill the form to add your first school test!</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <!-- Contact View -->
             <section id="view-contact" class="content-view">
                 <div class="contact-container" style="display: flex; align-items: center; justify-content: center; min-height: 480px; padding: 20px; position: relative;">
@@ -1089,6 +1157,28 @@
                     </div>
                 </form>
             </div>
+
+    <!-- Update Marks Modal -->
+    <div id="test-marks-modal" class="modal-backdrop hide" style="display: none; align-items: center; justify-content: center; z-index: 10000; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(10px); position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;">
+        <div class="modal-content" style="max-width: 400px; width: 100%; background: var(--bg-sidebar); border: 1px solid var(--border-color); padding: 24px; border-radius: 16px; display: flex; flex-direction: column; gap: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
+                <h3 style="margin: 0; color: var(--accent-primary); font-size: 1.1rem; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-pen-to-square"></i> Update Test Marks</h3>
+                <button id="btn-close-marks-modal" style="background: none; border: none; color: var(--text-secondary); font-size: 1.25rem; cursor: pointer;"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="form-update-marks" style="display: flex; flex-direction: column; gap: 16px; margin: 0;">
+                <input type="hidden" id="update-test-id">
+                <div>
+                    <p style="margin: 0 0 6px 0; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">Subject & Exam</p>
+                    <div id="update-test-info" style="font-size: 0.9rem; font-weight: 500; color: var(--text-primary);">Mathematics - Unit Test 1</div>
+                </div>
+                <div class="form-group" style="margin: 0;">
+                    <label for="update-test-obtained" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary);">Marks Obtained (Max: <span id="update-test-max-lbl">100</span>)</label>
+                    <input type="number" id="update-test-obtained" min="0" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-app-darker); color: var(--text-primary); font-size: 0.85rem; outline: none;">
+                </div>
+                <button type="submit" class="btn btn-primary" style="justify-content: center;"><i class="fa-solid fa-check"></i> Save Marks</button>
+            </form>
+        </div>
+    </div>
 
     <!-- External Libraries for Export -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>

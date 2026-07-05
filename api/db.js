@@ -14,12 +14,14 @@ async function initDb(c) {
         CREATE TABLE IF NOT EXISTS users (username VARCHAR(100) PRIMARY KEY, password_hash TEXT NOT NULL, class_grade VARCHAR(50) NOT NULL, role VARCHAR(50) NOT NULL, status VARCHAR(50) NOT NULL, profile_photo TEXT);
         CREATE TABLE IF NOT EXISTS timetable (id VARCHAR(100) PRIMARY KEY, username VARCHAR(100) NOT NULL, day INTEGER NOT NULL, date VARCHAR(50), subject VARCHAR(100) NOT NULL, start_time VARCHAR(10) NOT NULL, end_time VARCHAR(10) NOT NULL, lesson TEXT, color VARCHAR(50), notes TEXT);
         CREATE TABLE IF NOT EXISTS logs (id VARCHAR(100) PRIMARY KEY, username VARCHAR(100) NOT NULL, date VARCHAR(50) NOT NULL, subject VARCHAR(100) NOT NULL, duration INTEGER NOT NULL, topic TEXT, notes TEXT);
+        CREATE TABLE IF NOT EXISTS tests (id VARCHAR(100) PRIMARY KEY, username VARCHAR(100) NOT NULL, subject VARCHAR(100) NOT NULL, exam_name VARCHAR(200) NOT NULL, exam_date VARCHAR(50) NOT NULL, total_marks INTEGER NOT NULL, marks_obtained INTEGER);
         ALTER TABLE timetable ADD COLUMN IF NOT EXISTS color VARCHAR(50);
         ALTER TABLE timetable ADD COLUMN IF NOT EXISTS notes TEXT;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_photo TEXT;
         DELETE FROM logs WHERE LOWER(username) = 'ayush';
         DELETE FROM timetable WHERE LOWER(username) = 'ayush';
         DELETE FROM users WHERE LOWER(username) = 'ayush';
+        DELETE FROM tests WHERE LOWER(username) = 'ayush';
     `);
 }
 
@@ -263,25 +265,36 @@ module.exports = async (req, res) => {
                         lgParams = [username];
                     }
 
+                    let tsQuery = 'SELECT * FROM tests';
+                    let tsParams = [];
+                    if (username) {
+                        tsQuery += " WHERE LOWER(username) = LOWER($1)";
+                        tsParams = [username];
+                    }
+
                     const tt = await c.query(ttQuery, ttParams);
                     const lg = await c.query(lgQuery, lgParams);
+                    const ts = await c.query(tsQuery, tsParams);
                     
                     res.status(200).json({
                         users: us.rows.map(r => ({ username: r.username, passwordHash: r.password_hash, classGrade: r.class_grade, role: r.role, status: r.status, profilePhoto: r.profile_photo })),
                         timetable: tt.rows.map(r => ({ id: r.id, username: r.username, day: r.day, date: r.date, subject: r.subject, startTime: r.start_time, endTime: r.end_time, lesson: r.lesson, color: r.color, notes: r.notes })),
-                        logs: lg.rows.map(r => ({ id: r.id, username: r.username, date: r.date, subject: r.subject, duration: r.duration, topic: r.topic, notes: r.notes }))
+                        logs: lg.rows.map(r => ({ id: r.id, username: r.username, date: r.date, subject: r.subject, duration: r.duration, topic: r.topic, notes: r.notes })),
+                        tests: ts.rows.map(r => ({ id: r.id, username: r.username, subject: r.subject, examName: r.exam_name, examDate: r.exam_date, totalMarks: r.total_marks, marksObtained: r.marks_obtained }))
                     });
                 } finally {
                     await c.end();
                 }
             } else {
-                const db = fs.existsSync(LOCAL_DB_PATH) ? JSON.parse(fs.readFileSync(LOCAL_DB_PATH, 'utf8')) : { users: [], timetable: [], logs: [] };
+                const db = fs.existsSync(LOCAL_DB_PATH) ? JSON.parse(fs.readFileSync(LOCAL_DB_PATH, 'utf8')) : { users: [], timetable: [], logs: [], tests: [] };
                 let filteredTimetable = db.timetable || [];
                 let filteredLogs = db.logs || [];
+                let filteredTests = db.tests || [];
                 
                 if (username) {
                     filteredTimetable = filteredTimetable.filter(t => t.username.toLowerCase() === username.toLowerCase() || t.username.toLowerCase() === 'admin');
                     filteredLogs = filteredLogs.filter(l => l.username.toLowerCase() === username.toLowerCase());
+                    filteredTests = filteredTests.filter(t => t.username.toLowerCase() === username.toLowerCase());
                 }
                 
                 if (startDate && endDate) {
@@ -292,7 +305,8 @@ module.exports = async (req, res) => {
                 res.status(200).json({
                     users: db.users || [],
                     timetable: filteredTimetable,
-                    logs: filteredLogs
+                    logs: filteredLogs,
+                    tests: filteredTests
                 });
             }
         } catch (err) {
@@ -333,6 +347,7 @@ module.exports = async (req, res) => {
                                 // Programmatically cascade delete associated timetable sessions and study logs first
                                 await c.query("DELETE FROM timetable WHERE username NOT IN (SELECT unnest($1::varchar[])) AND username != 'admin'", [usernames]);
                                 await c.query("DELETE FROM logs WHERE username NOT IN (SELECT unnest($1::varchar[])) AND username != 'admin'", [usernames]);
+                                await c.query("DELETE FROM tests WHERE username NOT IN (SELECT unnest($1::varchar[])) AND username != 'admin'", [usernames]);
                                 await c.query("DELETE FROM users WHERE username NOT IN (SELECT unnest($1::varchar[])) AND username != 'admin'", [usernames]);
                             }
                         } else if (key === 'timetable') {
@@ -378,6 +393,21 @@ module.exports = async (req, res) => {
                                 await c.query("DELETE FROM logs WHERE id NOT IN (SELECT unnest($1::varchar[]))", [ids]);
                             } else {
                                 await c.query("DELETE FROM logs");
+                            }
+                        } else if (key === 'tests') {
+                            const ids = data.map(t => t.id);
+                            for (const t of data) {
+                                await c.query(`
+                                    INSERT INTO tests (id, username, subject, exam_name, exam_date, total_marks, marks_obtained) 
+                                    VALUES ($1, $2, $3, $4, $5, $6, $7) 
+                                    ON CONFLICT (id) 
+                                    DO UPDATE SET username = EXCLUDED.username, subject = EXCLUDED.subject, exam_name = EXCLUDED.exam_name, exam_date = EXCLUDED.exam_date, total_marks = EXCLUDED.total_marks, marks_obtained = EXCLUDED.marks_obtained
+                                `, [t.id, t.username, t.subject, t.examName, t.examDate, t.totalMarks, t.marksObtained !== undefined ? t.marksObtained : null]);
+                            }
+                            if (ids.length > 0) {
+                                await c.query("DELETE FROM tests WHERE id NOT IN (SELECT unnest($1::varchar[]))", [ids]);
+                            } else {
+                                await c.query("DELETE FROM tests");
                             }
                         }
                         await c.query('COMMIT');
