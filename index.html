@@ -643,6 +643,57 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Test Performance & Analytics Card -->
+                <div class="card" style="margin-top: 24px; padding: 20px;">
+                    <div class="card-header" style="border-bottom: 1px solid var(--border-color); padding-bottom: 16px; margin-bottom: 20px;">
+                        <h3 style="margin: 0; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-graduation-cap text-primary"></i> Test Performance & Analytics Report</h3>
+                    </div>
+                    <div class="card-body">
+                        <!-- Test Metrics Sub-Grid -->
+                        <div class="metrics-grid" style="margin-bottom: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px;">
+                            <div class="card metric-card" style="background: rgba(120, 120, 120, 0.02); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px;">
+                                <span class="card-label" style="font-size: 0.75rem; color: var(--text-secondary);">Average Score</span>
+                                <h2 class="metric-val" id="report-test-avg" style="margin: 8px 0 0 0; font-size: 1.5rem; font-weight: 700; color: var(--text-primary);">-</h2>
+                                <span class="card-subtext" id="report-test-avg-subtext" style="font-size: 0.7rem; color: var(--text-secondary);">0 completed tests</span>
+                            </div>
+                            <div class="card metric-card" style="background: rgba(120, 120, 120, 0.02); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px;">
+                                <span class="card-label" style="font-size: 0.75rem; color: var(--text-secondary);">Highest Score</span>
+                                <h2 class="metric-val" id="report-test-highest" style="margin: 8px 0 0 0; font-size: 1.5rem; font-weight: 700; color: var(--accent-primary);">-</h2>
+                                <span class="card-subtext" id="report-test-highest-subtext" style="font-size: 0.7rem; color: var(--text-secondary);">Best subject</span>
+                            </div>
+                            <div class="card metric-card" style="background: rgba(120, 120, 120, 0.02); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px;">
+                                <span class="card-label" style="font-size: 0.75rem; color: var(--text-secondary);">Tests Tracked</span>
+                                <h2 class="metric-val" id="report-test-total-tracked" style="margin: 8px 0 0 0; font-size: 1.5rem; font-weight: 700; color: var(--text-primary);">0</h2>
+                                <span class="card-subtext" id="report-test-status-subtext" style="font-size: 0.7rem; color: var(--text-secondary);">0 awaiting result</span>
+                            </div>
+                        </div>
+
+                        <!-- Test Performance Table -->
+                        <div style="overflow-x: auto;">
+                            <table class="table" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem;">
+                                <thead>
+                                    <tr style="border-bottom: 2px solid var(--border-color); color: var(--text-secondary); font-weight: 600;">
+                                        <th style="padding: 12px 8px;">Subject</th>
+                                        <th style="padding: 12px 8px;">Exam Name</th>
+                                        <th style="padding: 12px 8px;">Exam Date</th>
+                                        <th style="padding: 12px 8px; text-align: center;">Total Marks</th>
+                                        <th style="padding: 12px 8px; text-align: center;">Marks Obtained</th>
+                                        <th style="padding: 12px 8px; text-align: center;">Percentage</th>
+                                        <th style="padding: 12px 8px; text-align: center;">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="report-test-list-tbody">
+                                    <!-- Populated dynamically via JavaScript -->
+                                </tbody>
+                            </table>
+                            <div id="report-test-empty-state" style="display: block; text-align: center; padding: 40px 0; color: var(--text-secondary);">
+                                <i class="fa-solid fa-graduation-cap" style="font-size: 2.5rem; margin-bottom: 12px; color: var(--border-color);"></i>
+                                <p style="margin: 0; font-size: 0.9rem;">No test records match the criteria.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <!-- Admin Panel View -->

@@ -3159,6 +3159,7 @@ async function renderReportsView() {
                 });
             }
         }
+        renderTestReports(year, month, week, selectedSubject);
     } catch (error) {
         console.error("Error rendering reports view:", error);
     }
@@ -4370,5 +4371,119 @@ function escapeHtml(str) {
               .replace(/>/g, '&gt;')
               .replace(/"/g, '&quot;')
               .replace(/'/g, '&#039;');
+}
+
+function renderTestReports(year, month, week, selectedSubject) {
+    const tbody = document.getElementById('report-test-list-tbody');
+    const emptyState = document.getElementById('report-test-empty-state');
+    
+    if (!tbody || !emptyState) return;
+
+    tbody.innerHTML = '';
+    const userTests = AppState.userTests || [];
+
+    // Filter by timeframe
+    let filteredTests = [];
+    if (AppState.reportPeriod === 'week') {
+        const { startStr, endStr } = getDatesOfWeek(year, parseInt(week, 10));
+        filteredTests = userTests.filter(t => t.examDate >= startStr && t.examDate <= endStr);
+    } else {
+        const prefix = `${year}-${String(month).padStart(2, '0')}`;
+        filteredTests = userTests.filter(t => t.examDate.startsWith(prefix));
+    }
+
+    // Filter by subject
+    if (selectedSubject !== 'ALL') {
+        const isStandard = (sub) => ['Physics', 'Chemistry', 'Mathematics', 'English'].includes(sub);
+        if (selectedSubject === 'OTHER') {
+            filteredTests = filteredTests.filter(t => !isStandard(t.subject));
+        } else {
+            filteredTests = filteredTests.filter(t => t.subject === selectedSubject);
+        }
+    }
+
+    // Sort by date ascending
+    filteredTests.sort((a, b) => new Date(a.examDate) - new Date(b.examDate));
+
+    const todayIndia = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+    const todayStr = `${todayIndia.getFullYear()}-${String(todayIndia.getMonth() + 1).padStart(2, '0')}-${String(todayIndia.getDate()).padStart(2, '0')}`;
+
+    const totalTracked = filteredTests.length;
+    const completedTests = filteredTests.filter(t => t.marksObtained !== null && t.marksObtained !== undefined);
+    const awaitingResult = filteredTests.filter(t => t.marksObtained === null && t.examDate < todayStr).length;
+
+    // Metrics calculations
+    let avgScoreText = '-';
+    if (completedTests.length > 0) {
+        const totalPercent = completedTests.reduce((sum, t) => sum + (t.marksObtained / t.totalMarks) * 100, 0);
+        avgScoreText = `${Math.round(totalPercent / completedTests.length)}%`;
+    }
+
+    let highestScoreText = '-';
+    let bestSubjectText = 'No completed exams';
+    if (completedTests.length > 0) {
+        let maxPct = -1;
+        let bestSub = '';
+        completedTests.forEach(t => {
+            const pct = (t.marksObtained / t.totalMarks) * 100;
+            if (pct > maxPct) {
+                maxPct = pct;
+                bestSub = t.subject;
+            }
+        });
+        highestScoreText = `${Math.round(maxPct)}%`;
+        bestSubjectText = `Best in ${bestSub}`;
+    }
+
+    // Update UI Cards
+    document.getElementById('report-test-avg').textContent = avgScoreText;
+    document.getElementById('report-test-avg-subtext').textContent = `${completedTests.length} completed tests`;
+    document.getElementById('report-test-highest').textContent = highestScoreText;
+    document.getElementById('report-test-highest-subtext').textContent = bestSubjectText;
+    document.getElementById('report-test-total-tracked').textContent = totalTracked;
+    document.getElementById('report-test-status-subtext').textContent = `${awaitingResult} awaiting result`;
+
+    if (totalTracked === 0) {
+        emptyState.style.display = 'block';
+        return;
+    } else {
+        emptyState.style.display = 'none';
+    }
+
+    filteredTests.forEach(t => {
+        let statusText = 'Upcoming';
+        let badgeClass = 'badge-upcoming';
+
+        if (t.marksObtained !== null && t.marksObtained !== undefined) {
+            statusText = 'Completed';
+            badgeClass = 'badge-completed';
+        } else if (t.examDate < todayStr) {
+            statusText = 'Awaiting Result';
+            badgeClass = 'badge-awaiting';
+        }
+
+        const percent = (t.marksObtained !== null && t.marksObtained !== undefined)
+            ? `${Math.round((t.marksObtained / t.totalMarks) * 100)}%`
+            : '-';
+
+        const totalDisplay = (t.marksObtained !== null && t.marksObtained !== undefined)
+            ? t.totalMarks
+            : '-';
+
+        const tr = document.createElement('tr');
+        tr.style.borderBottom = '1px solid var(--border-color)';
+        
+        tr.innerHTML = `
+            <td style="padding: 12px 8px; font-weight: 500; color: var(--text-primary);">${escapeHtml(t.subject)}</td>
+            <td style="padding: 12px 8px; color: var(--text-primary);">${escapeHtml(t.examName)}</td>
+            <td style="padding: 12px 8px; color: var(--text-secondary);">${t.examDate}</td>
+            <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${totalDisplay}</td>
+            <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${t.marksObtained !== null ? t.marksObtained : '-'}</td>
+            <td style="padding: 12px 8px; text-align: center; color: var(--accent-primary); font-weight: 700;">${percent}</td>
+            <td style="padding: 12px 8px; text-align: center;"><span class="badge ${badgeClass}">${statusText}</span></td>
+        `;
+
+        tbody.appendChild(tr);
+    });
 }
 
