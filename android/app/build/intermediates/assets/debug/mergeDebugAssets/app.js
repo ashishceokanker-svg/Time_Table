@@ -4114,15 +4114,14 @@ function exportToPDF(isAdmin = false) {
 
 function initTestTracker() {
     const addTestForm = document.getElementById('form-add-test');
-    const updateMarksForm = document.getElementById('form-update-marks');
-    const marksModal = document.getElementById('test-marks-modal');
-    const btnCloseMarksModal = document.getElementById('btn-close-marks-modal');
+    const cancelEditBtn = document.getElementById('btn-cancel-edit-test');
 
     if (addTestForm) {
         addTestForm.addEventListener('submit', (e) => {
             e.preventDefault();
             if (!AppState.currentUser) return;
 
+            const editId = document.getElementById('test-edit-id').value;
             const subject = document.getElementById('test-subject').value.trim();
             const name = document.getElementById('test-name').value.trim();
             const date = document.getElementById('test-date').value;
@@ -4132,63 +4131,103 @@ function initTestTracker() {
                 return;
             }
 
-            const newTest = {
-                id: 'test_' + Date.now() + Math.random().toString(36).substr(2, 5),
-                username: AppState.currentUser.username,
-                subject,
-                examName: name,
-                examDate: date,
-                totalMarks: 100, // Default placeholder, updated during results entry
-                marksObtained: null
-            };
+            if (editId) {
+                // Edit / Enter Marks Mode
+                const test = (AppState.tests || []).find(t => t.id === editId);
+                if (!test) return;
 
-            if (!AppState.tests) AppState.tests = [];
-            AppState.tests.push(newTest);
-            saveToLocalStorage('tests');
-            
-            addTestForm.reset();
-            renderTestsView();
+                test.subject = subject;
+                test.examName = name;
+                test.examDate = date;
+
+                // Check if marks fields are visible
+                const marksFields = document.getElementById('test-marks-fields');
+                if (marksFields && marksFields.style.display !== 'none') {
+                    const obtainedVal = document.getElementById('test-obtained').value;
+                    const totalVal = document.getElementById('test-total').value;
+
+                    if (obtainedVal !== '' && totalVal !== '') {
+                        const obtained = parseInt(obtainedVal, 10);
+                        const total = parseInt(totalVal, 10);
+
+                        if (isNaN(obtained) || obtained < 0 || isNaN(total) || total <= 0 || obtained > total) {
+                            alert(`Please enter a valid obtained score (0 to ${total}) and total marks.`);
+                            return;
+                        }
+
+                        test.marksObtained = obtained;
+                        test.totalMarks = total;
+                    }
+                }
+
+                saveToLocalStorage('tests');
+                resetTestForm();
+                renderTestsView();
+            } else {
+                // Add New Test Mode
+                const newTest = {
+                    id: 'test_' + Date.now() + Math.random().toString(36).substr(2, 5),
+                    username: AppState.currentUser.username,
+                    subject,
+                    examName: name,
+                    examDate: date,
+                    totalMarks: 100, // Default placeholder
+                    marksObtained: null
+                };
+
+                if (!AppState.tests) AppState.tests = [];
+                AppState.tests.push(newTest);
+                saveToLocalStorage('tests');
+                
+                resetTestForm();
+                renderTestsView();
+            }
         });
     }
 
-    if (updateMarksForm && marksModal) {
-        updateMarksForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const testId = document.getElementById('update-test-id').value;
-            const obtainedVal = document.getElementById('update-test-obtained').value;
-            const totalVal = document.getElementById('update-test-total').value;
-            
-            if (!testId || obtainedVal === '' || totalVal === '') return;
-
-            const obtained = parseInt(obtainedVal, 10);
-            const total = parseInt(totalVal, 10);
-            const test = AppState.tests.find(t => t.id === testId);
-
-            if (!test) return;
-
-            if (isNaN(obtained) || obtained < 0 || isNaN(total) || total <= 0 || obtained > total) {
-                alert(`Please enter a valid obtained score (0 to ${total}) and total marks.`);
-                return;
-            }
-
-            test.marksObtained = obtained;
-            test.totalMarks = total;
-            saveToLocalStorage('tests');
-
-            marksModal.classList.remove('show');
-            renderTestsView();
+    if (cancelEditBtn) {
+        cancelEditBtn.addEventListener('click', () => {
+            resetTestForm();
         });
     }
+}
 
-    if (btnCloseMarksModal && marksModal) {
-        btnCloseMarksModal.addEventListener('click', () => {
-            marksModal.classList.remove('show');
-        });
-        marksModal.addEventListener('click', (e) => {
-            if (e.target.id === 'test-marks-modal') {
-                marksModal.classList.remove('show');
-            }
-        });
+function resetTestForm() {
+    const form = document.getElementById('form-add-test');
+    if (!form) return;
+
+    form.reset();
+    document.getElementById('test-edit-id').value = '';
+
+    const marksFields = document.getElementById('test-marks-fields');
+    if (marksFields) {
+        marksFields.style.display = 'none';
+        marksFields.classList.add('hide');
+    }
+
+    const obtainedInput = document.getElementById('test-obtained');
+    const totalInput = document.getElementById('test-total');
+    if (obtainedInput) obtainedInput.required = false;
+    if (totalInput) totalInput.required = false;
+
+    const formTitle = document.getElementById('test-form-title');
+    if (formTitle) {
+        formTitle.innerHTML = '<i class="fa-solid fa-calendar-plus" style="color: var(--accent-primary);"></i> Schedule New Test';
+    }
+
+    const submitText = document.getElementById('text-submit-test');
+    if (submitText) submitText.textContent = 'Schedule Test';
+
+    const submitBtn = document.getElementById('btn-submit-test');
+    if (submitBtn) {
+        const icon = submitBtn.querySelector('i');
+        if (icon) icon.className = 'fa-solid fa-plus';
+    }
+
+    const cancelBtn = document.getElementById('btn-cancel-edit-test');
+    if (cancelBtn) {
+        cancelBtn.style.display = 'none';
+        cancelBtn.classList.add('hide');
     }
 }
 
@@ -4257,20 +4296,57 @@ function renderTestsView() {
             const test = (AppState.tests || []).find(x => x.id === t.id);
             if (!test) return;
 
-            const modal = document.getElementById('test-marks-modal');
-            const idInput = document.getElementById('update-test-id');
-            const infoDiv = document.getElementById('update-test-info');
-            const obtainedInput = document.getElementById('update-test-obtained');
-            const totalInput = document.getElementById('update-test-total');
+            document.getElementById('test-edit-id').value = test.id;
+            document.getElementById('test-subject').value = test.subject;
+            document.getElementById('test-name').value = test.examName;
+            document.getElementById('test-date').value = test.examDate;
 
-            if (modal && idInput && infoDiv && obtainedInput && totalInput) {
-                idInput.value = test.id;
-                infoDiv.textContent = `${test.subject} - ${test.examName}`;
-                obtainedInput.value = test.marksObtained !== null ? test.marksObtained : '';
-                totalInput.value = test.marksObtained !== null ? test.totalMarks : '';
-                
-                modal.classList.add('show');
-                obtainedInput.focus();
+            const marksFields = document.getElementById('test-marks-fields');
+            const obtainedInput = document.getElementById('test-obtained');
+            const totalInput = document.getElementById('test-total');
+
+            const isPast = test.examDate < todayStr;
+
+            if (marksFields && obtainedInput && totalInput) {
+                if (isPast) {
+                    marksFields.style.display = 'flex';
+                    marksFields.classList.remove('hide');
+                    obtainedInput.required = true;
+                    totalInput.required = true;
+                    obtainedInput.value = test.marksObtained !== null ? test.marksObtained : '';
+                    totalInput.value = test.marksObtained !== null ? test.totalMarks : '';
+                    obtainedInput.focus();
+                } else {
+                    marksFields.style.display = 'none';
+                    marksFields.classList.add('hide');
+                    obtainedInput.required = false;
+                    totalInput.required = false;
+                    obtainedInput.value = '';
+                    totalInput.value = '';
+                    document.getElementById('test-subject').focus();
+                }
+            }
+
+            const formTitle = document.getElementById('test-form-title');
+            if (formTitle) {
+                formTitle.innerHTML = `<i class="fa-solid fa-pen-to-square" style="color: var(--accent-primary);"></i> ${isPast ? 'Enter Test Marks' : 'Edit Scheduled Test'}`;
+            }
+
+            const submitText = document.getElementById('text-submit-test');
+            if (submitText) {
+                submitText.textContent = isPast ? 'Save Marks' : 'Update Test';
+            }
+
+            const submitBtn = document.getElementById('btn-submit-test');
+            if (submitBtn) {
+                const icon = submitBtn.querySelector('i');
+                if (icon) icon.className = 'fa-solid fa-check';
+            }
+
+            const cancelBtn = document.getElementById('btn-cancel-edit-test');
+            if (cancelBtn) {
+                cancelBtn.style.display = 'flex';
+                cancelBtn.classList.remove('hide');
             }
         });
 

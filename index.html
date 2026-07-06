@@ -843,8 +843,9 @@
                 <div class="grid-2-col" style="display: grid; grid-template-columns: 1fr 2fr; gap: 24px; align-items: start;">
                     <!-- Schedule Form -->
                     <div class="card" style="padding: 24px;">
-                        <h3 style="margin-top: 0; margin-bottom: 20px; font-size: 1.1rem; font-weight: 600; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-calendar-plus" style="color: var(--accent-primary);"></i> Schedule New Test</h3>
+                        <h3 id="test-form-title" style="margin-top: 0; margin-bottom: 20px; font-size: 1.1rem; font-weight: 600; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-calendar-plus" style="color: var(--accent-primary);"></i> Schedule New Test</h3>
                         <form id="form-add-test" style="display: flex; flex-direction: column; gap: 16px; margin: 0;">
+                            <input type="hidden" id="test-edit-id">
                             <div class="form-group" style="margin: 0;">
                                 <label for="test-subject" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary);">Subject</label>
                                 <input type="text" id="test-subject" placeholder="e.g. Mathematics, Science" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-app-darker); color: var(--text-primary); font-size: 0.85rem; outline: none;">
@@ -857,7 +858,18 @@
                                 <label for="test-date" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary);">Exam Date</label>
                                 <input type="date" id="test-date" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-app-darker); color: var(--text-primary); font-size: 0.85rem; outline: none;">
                             </div>
-                            <button type="submit" class="btn btn-primary" style="margin-top: 8px; width: 100%; justify-content: center;"><i class="fa-solid fa-plus"></i> Schedule Test</button>
+                            <div id="test-marks-fields" class="hide" style="display: none; flex-direction: column; gap: 16px;">
+                                <div class="form-group" style="margin: 0;">
+                                    <label for="test-obtained" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary);">Obtained Marks</label>
+                                    <input type="number" id="test-obtained" min="0" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-app-darker); color: var(--text-primary); font-size: 0.85rem; outline: none;">
+                                </div>
+                                <div class="form-group" style="margin: 0;">
+                                    <label for="test-total" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary);">Total Marks</label>
+                                    <input type="number" id="test-total" min="1" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-app-darker); color: var(--text-primary); font-size: 0.85rem; outline: none;">
+                                </div>
+                            </div>
+                            <button type="submit" id="btn-submit-test" class="btn btn-primary" style="margin-top: 8px; width: 100%; justify-content: center;"><i class="fa-solid fa-plus"></i> <span id="text-submit-test">Schedule Test</span></button>
+                            <button type="button" id="btn-cancel-edit-test" class="btn btn-secondary hide" style="display: none; width: 100%; justify-content: center; margin-top: 4px;"><i class="fa-solid fa-xmark"></i> Cancel Edit</button>
                         </form>
                     </div>
 
@@ -1154,31 +1166,7 @@
                 </form>
             </div>
 
-    <!-- Update Marks Modal -->
-    <div class="modal-backdrop" id="test-marks-modal">
-        <div class="modal-card card" style="max-width: 400px; width: 90%; padding: 24px; display: flex; flex-direction: column; gap: 16px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
-                <h3 style="margin: 0; color: var(--accent-primary); font-size: 1.1rem; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-pen-to-square"></i> Update Test Marks</h3>
-                <button id="btn-close-marks-modal" style="background: none; border: none; color: var(--text-secondary); font-size: 1.25rem; cursor: pointer;"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <form id="form-update-marks" style="display: flex; flex-direction: column; gap: 16px; margin: 0;">
-                <input type="hidden" id="update-test-id">
-                <div>
-                    <p style="margin: 0 0 6px 0; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">Subject & Exam</p>
-                    <div id="update-test-info" style="font-size: 0.9rem; font-weight: 500; color: var(--text-primary);">Mathematics - Unit Test 1</div>
-                </div>
-                <div class="form-group" style="margin: 0;">
-                    <label for="update-test-obtained" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary);">Obtained Marks</label>
-                    <input type="number" id="update-test-obtained" min="0" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-app-darker); color: var(--text-primary); font-size: 0.85rem; outline: none;">
-                </div>
-                <div class="form-group" style="margin: 0;">
-                    <label for="update-test-total" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary);">Total Marks</label>
-                    <input type="number" id="update-test-total" min="1" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-app-darker); color: var(--text-primary); font-size: 0.85rem; outline: none;">
-                </div>
-                <button type="submit" class="btn btn-primary" style="justify-content: center;"><i class="fa-solid fa-check"></i> Save Marks</button>
-            </form>
-        </div>
-    </div>
+
 
     <!-- External Libraries for Export -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
