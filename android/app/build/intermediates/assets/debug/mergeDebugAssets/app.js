@@ -49,11 +49,26 @@ const AppState = {
 let inactivityTimeout;
 const INACTIVITY_LIMIT = 5 * 60 * 1000; // 5 minutes inactivity limit
 
+// Local-timezone date helpers (prevents UTC offset shifting dates in IST)
+function formatLocalDate(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function parseLocalDate(dateStr) {
+    const parts = dateStr.split('-').map(Number);
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function getTodayIndiaStr() {
+    const todayIndia = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+    return formatLocalDate(todayIndia);
+}
+
 // Helper to get formatted date string for today and past days
 function getOffsetDateString(offsetDays) {
     const d = new Date();
     d.setDate(d.getDate() - offsetDays);
-    return d.toISOString().split('T')[0];
+    return formatLocalDate(d);
 }
 
 // Helper to get formatted date string for a specific day of the current week (1=Mon, 2=Tue, ..., 0=Sun)
@@ -67,14 +82,12 @@ function getDateOfCurrentWeek(dayIndex) {
     
     const d = new Date(today);
     d.setDate(today.getDate() + diff);
-    return d.toISOString().split('T')[0];
+    return formatLocalDate(d);
 }
 
 // Helper to get local day of the week from YYYY-MM-DD string
 function getDayFromDate(dateStr) {
-    const parts = dateStr.split('-');
-    const d = new Date(parts[0], parts[1] - 1, parts[2]);
-    return d.getDay(); // 0 is Sunday, 1 is Monday, etc.
+    return parseLocalDate(dateStr).getDay(); // 0 is Sunday, 1 is Monday, etc.
 }
 
 // Default Sample Data to make the app look stunning on first load
@@ -200,14 +213,17 @@ function initApp() {
 
     // 5. Set default log form date to today and restrict selection to today only
     const d = new Date();
-    const todayVal = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const todayVal = formatLocalDate(d);
     const logDateInput = document.getElementById('log-date');
     if (logDateInput) {
         logDateInput.value = todayVal;
         logDateInput.min = todayVal;
         logDateInput.max = todayVal;
     }
-    document.getElementById('filter-log-month').value = new Date().toISOString().slice(0, 7);
+    const filterLogMonth = document.getElementById('filter-log-month');
+    if (filterLogMonth) {
+        filterLogMonth.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
 
     // 6. Update Current Date Display in Header
     updateHeaderDate();
@@ -622,6 +638,19 @@ function setupEventListeners() {
             btnReportTypeActual.classList.remove('active');
             AppState.reportGridType = 'target';
             renderReportsView();
+        });
+    }
+
+    // Dashboard Missed Alerts Collapse/Expand Toggle
+    const btnToggleMissed = document.getElementById('btn-toggle-missed-alerts');
+    const missedBody = document.getElementById('missed-schedules-dashboard-body');
+    if (btnToggleMissed && missedBody) {
+        btnToggleMissed.addEventListener('click', () => {
+            const isHidden = missedBody.classList.toggle('hide');
+            const icon = btnToggleMissed.querySelector('i');
+            if (icon) {
+                icon.className = isHidden ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-up';
+            }
         });
     }
 
@@ -1073,6 +1102,9 @@ function updateDocumentTitle(viewName) {
         case 'reports':
             title = "Reports";
             break;
+        case 'test':
+            title = "Test Tracker";
+            break;
         case 'admin':
             title = "Admin Panel";
             break;
@@ -1121,14 +1153,14 @@ function getCurrentWeekRange() {
 
 // Check if a YYYY-MM-DD string is within the current week
 function isDateInCurrentWeek(dateStr) {
-    const date = new Date(dateStr);
+    const date = parseLocalDate(dateStr);
     const { start, end } = getCurrentWeekRange();
     return date >= start && date <= end;
 }
 
 // Check if a YYYY-MM-DD string is within the current month
 function isDateInCurrentMonth(dateStr) {
-    const d = new Date(dateStr);
+    const d = parseLocalDate(dateStr);
     const today = new Date();
     return d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth();
 }
@@ -1250,7 +1282,7 @@ function updateDashboardThemeButtonsUI() {
 // --- DASHBOARD VIEW LOGIC ---
 // Helpers for period-based tracking
 function isDateInDaysRange(dateStr, numDays) {
-    const date = new Date(dateStr);
+    const date = parseLocalDate(dateStr);
     date.setHours(0,0,0,0);
     const today = new Date();
     today.setHours(0,0,0,0);
@@ -1301,7 +1333,7 @@ function getTargetMinutesForPastDays(numDays) {
     for (let i = 0; i < numDays; i++) {
         const d = new Date(today);
         d.setDate(today.getDate() - i);
-        const dateStr = d.toISOString().split('T')[0];
+        const dateStr = formatLocalDate(d);
         const dayOfWeek = d.getDay(); // 0 is Sunday, 1 is Monday, etc.
         
         // Find sessions for this day
@@ -1627,14 +1659,14 @@ function renderMissedSchedulesDashboard() {
                 item.innerHTML = `
                     <div class="log-item-info" style="width: 100%;">
                         <div class="log-subject-line" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-                            <span class="log-item-subject" style="color: ${getSubjectColorHex(session.subject)}; font-weight: 700;">${session.subject}</span>
+                            <span class="log-item-subject" style="color: ${getSubjectColorHex(session.subject)}; font-weight: 700;">${escapeHtml(session.subject)}</span>
                             <span style="display: flex; align-items: center; gap: 8px;">
                                 <span style="color: #ef4444; font-size: 0.75rem; font-weight: 800; background: rgba(239, 68, 68, 0.1); padding: 2px 6px; border-radius: 4px;"><i class="fa-solid fa-flag"></i> Missed</span>
-                                <span class="log-item-duration" style="font-size: 0.8rem; color: var(--text-secondary);">${session.startTime} - ${session.endTime}</span>
+                                <span class="log-item-duration" style="font-size: 0.8rem; color: var(--text-secondary);">${escapeHtml(session.startTime)} - ${escapeHtml(session.endTime)}</span>
                             </span>
                         </div>
-                        <div style="font-size:0.75rem; color:var(--text-secondary); margin-top: 2px;">Scheduled Date: ${session.date}</div>
-                        <div class="log-item-topic" style="margin-top: 4px; font-size: 0.85rem;">Topic: ${session.lesson || 'General Study'}</div>
+                        <div style="font-size:0.75rem; color:var(--text-secondary); margin-top: 2px;">Scheduled Date: ${escapeHtml(session.date)}</div>
+                        <div class="log-item-topic" style="margin-top: 4px; font-size: 0.85rem;">Topic: ${escapeHtml(session.lesson || 'General Study')}</div>
                     </div>
                 `;
                 missedContainer.appendChild(item);
@@ -1668,7 +1700,7 @@ function renderDashboardCharts() {
     const currentWeekLogs = AppState.userLogs.filter(log => isDateInCurrentWeek(log.date));
     
     currentWeekLogs.forEach(log => {
-        const logDate = new Date(log.date);
+        const logDate = parseLocalDate(log.date);
         const day = logDate.getDay();
         dailyActuals[day] = (dailyActuals[day] || 0) + (log.duration / 60);
     });
@@ -1808,7 +1840,7 @@ function renderTodayScheduleCard() {
     container.innerHTML = '';
 
     const todayDayIndex = new Date().getDay(); // 0-6
-    const todayDateStr = new Date().toISOString().split('T')[0];
+    const todayDateStr = formatLocalDate(new Date());
 
     // Find timetable sessions scheduled for today
     const todaySessions = AppState.userTimetable.filter(s => s.day == todayDayIndex);
@@ -1845,8 +1877,8 @@ function renderTodayScheduleCard() {
                 <i class="fa-solid fa-check"></i>
             </div>
             <div class="today-info">
-                <div class="today-title" style="color: ${colorHex}; font-weight: 600;">${session.subject}</div>
-                <div class="today-time">${session.startTime} - ${session.endTime} ${session.lesson ? '• ' + session.lesson : ''} ${session.notes ? '(' + session.notes + ')' : ''}</div>
+                <div class="today-title" style="color: ${colorHex}; font-weight: 600;">${escapeHtml(session.subject)}</div>
+                <div class="today-time">${escapeHtml(session.startTime)} - ${escapeHtml(session.endTime)} ${session.lesson ? '• ' + escapeHtml(session.lesson) : ''} ${session.notes ? '(' + escapeHtml(session.notes) + ')' : ''}</div>
             </div>
         `;
 
@@ -1923,7 +1955,7 @@ function initTimeframeFilters() {
     // Set min date of form date input to today
     const dateInput = document.getElementById('create-schedule-date');
     if (dateInput) {
-        dateInput.min = now.toISOString().split('T')[0];
+        dateInput.min = formatLocalDate(now);
     }
     
     restrictTimeframeFilters();
@@ -2021,8 +2053,8 @@ function getDatesOfWeek(year, week) {
     ISOweekEnd.setDate(ISOweekStart.getDate() + 6);
     
     return {
-        startStr: ISOweekStart.toISOString().split('T')[0],
-        endStr: ISOweekEnd.toISOString().split('T')[0]
+        startStr: formatLocalDate(ISOweekStart),
+        endStr: formatLocalDate(ISOweekEnd)
     };
 }
 
@@ -2034,7 +2066,7 @@ function populateWeeksDropdown(year) {
     
     for (let w = 1; w <= 53; w++) {
         const { startStr, endStr } = getDatesOfWeek(year, w);
-        const startDate = new Date(startStr);
+        const startDate = parseLocalDate(startStr);
         if (w === 53 && startDate.getFullYear() > year) {
             break;
         }
@@ -2045,7 +2077,7 @@ function populateWeeksDropdown(year) {
         const formatMonthDay = (date) => {
             return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         };
-        option.textContent = `Week ${w} (${formatMonthDay(startDate)} - ${formatMonthDay(new Date(endStr))})`;
+        option.textContent = `Week ${w} (${formatMonthDay(startDate)} - ${formatMonthDay(parseLocalDate(endStr))})`;
         weekSelect.appendChild(option);
     }
     
@@ -2080,15 +2112,20 @@ async function fetchTimetableForTimeframe() {
         const data = await response.json();
         
         if (data.timetable && Array.isArray(data.timetable)) {
-            AppState.userTimetable = data.timetable.filter(s => s.username.toLowerCase() === AppState.currentUser.username.toLowerCase() || s.username.toLowerCase() === 'admin');
+            const ttMap = new Map((AppState.timetable || []).map(item => [item.id, item]));
+            data.timetable.forEach(item => ttMap.set(item.id, item));
+            AppState.timetable = Array.from(ttMap.values());
         }
         if (data.logs && Array.isArray(data.logs)) {
-            AppState.userLogs = data.logs.filter(l => l.username.toLowerCase() === AppState.currentUser.username.toLowerCase());
+            const lgMap = new Map((AppState.logs || []).map(item => [item.id, item]));
+            data.logs.forEach(item => lgMap.set(item.id, item));
+            AppState.logs = Array.from(lgMap.values());
         }
         
         renderTimetableView();
     } catch (error) {
         console.error('Error fetching timeframe filtered timetable:', error);
+        renderTimetableView();
     }
 }
 
@@ -2173,9 +2210,11 @@ function renderMonthlyTimetable(container) {
         wrapper.appendChild(header);
     });
 
-    const d = new Date();
-    const year = d.getFullYear();
-    const month = d.getMonth();
+    const now = new Date();
+    const yearSelect = document.getElementById('timetable-filter-year');
+    const monthSelect = document.getElementById('timetable-filter-month');
+    const year = (yearSelect && yearSelect.value) ? parseInt(yearSelect.value, 10) : now.getFullYear();
+    const month = (monthSelect && monthSelect.value) ? (parseInt(monthSelect.value, 10) - 1) : now.getMonth();
     
     const firstDayIndex = new Date(year, month, 1).getDay(); // 0 is Sunday, 1 is Monday...
     // Normalize firstDayIndex so Monday is 0, Sunday is 6
@@ -2192,7 +2231,7 @@ function renderMonthlyTimetable(container) {
     }
 
     // Render calendar days
-    const todayStr = d.toISOString().split('T')[0];
+    const todayStr = formatLocalDate(now);
     
     for (let dayNum = 1; dayNum <= totalDays; dayNum++) {
         const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
@@ -2257,9 +2296,9 @@ function renderPeriodicCell(session, index) {
     
     cell.innerHTML = `
         <div class="periodic-number">${index + 1}</div>
-        <div class="periodic-time" style="color: ${colorHex};">${session.startTime}</div>
-        <div class="periodic-symbol" style="color: ${colorHex};">${symbol}</div>
-        <div class="periodic-name" title="${session.lesson || 'Study'}">${session.lesson || 'Study'}</div>
+        <div class="periodic-time" style="color: ${colorHex};">${escapeHtml(session.startTime)}</div>
+        <div class="periodic-symbol" style="color: ${colorHex};">${escapeHtml(symbol)}</div>
+        <div class="periodic-name" title="${escapeHtml(session.lesson || 'Study')}">${escapeHtml(session.lesson || 'Study')}</div>
     `;
     
     cell.addEventListener('click', () => {
@@ -2465,7 +2504,7 @@ function openScheduleModal(id = null) {
         const session = AppState.userTimetable.find(s => s.id === id);
         if (session) {
             document.getElementById('schedule-date').value = session.date || '';
-            document.getElementById('schedule-date').min = new Date().toISOString().split('T')[0];
+            document.getElementById('schedule-date').min = formatLocalDate(new Date());
             
             document.getElementById('schedule-subject-input').value = session.subject;
 
@@ -2482,7 +2521,7 @@ function openScheduleModal(id = null) {
         // Add Mode
         title.textContent = "Add Timetable Session";
         
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = formatLocalDate(new Date());
         let defaultDate = getDateOfCurrentWeek(AppState.selectedTimetableDay);
         if (defaultDate < todayStr) {
             defaultDate = todayStr;
@@ -2528,7 +2567,7 @@ function handleScheduleFormSubmit(e) {
     const color = document.querySelector('input[name="schedule-color"]:checked').value;
 
     // Validation: Restrict past dates (back dates)
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = formatLocalDate(new Date());
     if (date < todayStr) {
         alert("Error: You cannot select or save entries for past dates!");
         return;
@@ -2579,15 +2618,17 @@ function handleScheduleFormSubmit(e) {
     
     // Automatically switch tabs to the day of the week for the added/edited date
     AppState.selectedTimetableDay = day;
-    // Sync day selector tabs UI
+    // Sync day selector tabs UI (if present)
     const dayTabs = document.getElementById('timetable-day-tabs');
-    dayTabs.querySelectorAll('.day-tab').forEach(tab => {
-        if (parseInt(tab.getAttribute('data-day')) === AppState.selectedTimetableDay) {
-            tab.classList.add('active');
-        } else {
-            tab.classList.remove('active');
-        }
-    });
+    if (dayTabs) {
+        dayTabs.querySelectorAll('.day-tab').forEach(tab => {
+            if (parseInt(tab.getAttribute('data-day')) === AppState.selectedTimetableDay) {
+                tab.classList.add('active');
+            } else {
+                tab.classList.remove('active');
+            }
+        });
+    }
 
     closeScheduleModal();
     renderTimetableView();
@@ -2653,7 +2694,7 @@ function renderLogsView() {
         groupDiv.className = 'log-date-group';
 
         // Format date header nicely
-        const dateObj = new Date(dateStr);
+        const dateObj = parseLocalDate(dateStr);
         const options = { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' };
         const displayDate = dateObj.toLocaleDateString('en-US', options);
 
@@ -2669,8 +2710,8 @@ function renderLogsView() {
             if (log.attachment) {
                 attachmentHtml = `
                     <div style="margin-top: 4px;">
-                        <a href="${log.attachment.dataUrl}" download="${log.attachment.name}" class="log-attachment-badge" title="Click to download material">
-                            <i class="fa-solid fa-file-arrow-down"></i> ${log.attachment.name} (${(log.attachment.size/1024).toFixed(1)} KB)
+                        <a href="${escapeHtml(log.attachment.dataUrl)}" download="${escapeHtml(log.attachment.name)}" class="log-attachment-badge" title="Click to download material">
+                            <i class="fa-solid fa-file-arrow-down"></i> ${escapeHtml(log.attachment.name)} (${(log.attachment.size/1024).toFixed(1)} KB)
                         </a>
                     </div>
                 `;
@@ -2679,17 +2720,17 @@ function renderLogsView() {
             item.innerHTML = `
                 <div class="log-item-info">
                     <div class="log-subject-line">
-                        <span class="log-item-subject" style="color: ${colorHex}; font-weight: 700;">${log.subject}</span>
+                        <span class="log-item-subject" style="color: ${colorHex}; font-weight: 700;">${escapeHtml(log.subject)}</span>
                         <span class="log-item-duration">${formatMinutes(log.duration)}</span>
                     </div>
-                    <div class="log-item-topic" title="${log.topic}">${log.topic}</div>
+                    <div class="log-item-topic" title="${escapeHtml(log.topic)}">${escapeHtml(log.topic)}</div>
                     ${attachmentHtml}
                 </div>
                 <div class="session-actions-btns">
-                    <button class="btn btn-secondary btn-icon btn-edit-log" data-id="${log.id}" title="Edit Log">
+                    <button class="btn btn-secondary btn-icon btn-edit-log" data-id="${escapeHtml(log.id)}" title="Edit Log">
                         <i class="fa-solid fa-pen"></i>
                     </button>
-                    <button class="btn btn-danger btn-icon btn-delete-log" data-id="${log.id}" title="Delete Log">
+                    <button class="btn btn-danger btn-icon btn-delete-log" data-id="${escapeHtml(log.id)}" title="Delete Log">
                         <i class="fa-solid fa-trash"></i>
                     </button>
                 </div>
@@ -2804,7 +2845,7 @@ function cancelLogEdit() {
 
     // Reset Form
     document.getElementById('log-id').value = "";
-    document.getElementById('log-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('log-date').value = formatLocalDate(new Date());
     document.getElementById('log-duration').value = "";
     document.getElementById('log-file').value = "";
 
@@ -2875,36 +2916,36 @@ function renderAdminView() {
         let actionButtonsHtml = '';
         if (u.status === 'pending') {
             actionButtonsHtml = `
-                <button class="btn btn-primary btn-approve" data-username="${u.username}" style="padding: 6px 12px; font-size: 0.8rem;">
+                <button class="btn btn-primary btn-approve" data-username="${escapeHtml(u.username)}" style="padding: 6px 12px; font-size: 0.8rem;">
                     <i class="fa-solid fa-user-check"></i> Approve
                 </button>
             `;
         } else if (u.status === 'approved') {
             actionButtonsHtml = `
-                <button class="btn btn-danger btn-deactivate" data-username="${u.username}" style="padding: 6px 12px; font-size: 0.8rem;">
+                <button class="btn btn-danger btn-deactivate" data-username="${escapeHtml(u.username)}" style="padding: 6px 12px; font-size: 0.8rem;">
                     <i class="fa-solid fa-user-slash"></i> Deactivate
                 </button>
             `;
         } else if (u.status === 'deactivated') {
             actionButtonsHtml = `
-                <button class="btn btn-success btn-activate" data-username="${u.username}" style="padding: 6px 12px; font-size: 0.8rem; background-color: var(--color-biology); color: white;">
+                <button class="btn btn-success btn-activate" data-username="${escapeHtml(u.username)}" style="padding: 6px 12px; font-size: 0.8rem; background-color: var(--color-biology); color: white;">
                     <i class="fa-solid fa-user-check"></i> Activate
                 </button>
             `;
         }
 
         tr.innerHTML = `
-            <td style="padding: 14px 12px; font-weight: 600;">${u.username}</td>
-            <td style="padding: 14px 12px; color: var(--text-secondary);">${u.classGrade}</td>
-            <td style="padding: 14px 12px; font-family: monospace; letter-spacing: 0.5px;">${u.passwordHash}</td>
-            <td style="padding: 14px 12px; text-transform: capitalize;">${u.role}</td>
+            <td style="padding: 14px 12px; font-weight: 600;">${escapeHtml(u.username)}</td>
+            <td style="padding: 14px 12px; color: var(--text-secondary);">${escapeHtml(u.classGrade)}</td>
+            <td style="padding: 14px 12px; font-family: monospace; letter-spacing: 0.5px;">${escapeHtml(u.passwordHash)}</td>
+            <td style="padding: 14px 12px; text-transform: capitalize;">${escapeHtml(u.role)}</td>
             <td style="padding: 14px 12px;">
                 <span class="status-badge ${statusClass}" ${u.status === 'deactivated' ? 'style="background-color:rgba(239,68,68,0.1); color:var(--color-math);"' : ''}>${statusLabel}</span>
             </td>
             <td style="padding: 14px 12px; text-align: right;">
                 <div style="display: flex; gap: 8px; justify-content: flex-end; align-items: center;">
                     ${actionButtonsHtml}
-                    <button class="btn btn-danger btn-delete-user" data-username="${u.username}" style="padding: 6px 10px; font-size: 0.8rem; background-color: var(--color-math); color: white;" title="Delete User">
+                    <button class="btn btn-danger btn-delete-user" data-username="${escapeHtml(u.username)}" style="padding: 6px 10px; font-size: 0.8rem; background-color: var(--color-math); color: white;" title="Delete User">
                         <i class="fa-solid fa-trash"></i> Delete
                     </button>
                 </div>
@@ -2972,6 +3013,10 @@ function deleteUser(username) {
         AppState.logs = AppState.logs.filter(l => l.username !== username);
         saveToLocalStorage('logs');
 
+        // 4. Cascade delete associated test records
+        AppState.tests = (AppState.tests || []).filter(t => t.username !== username);
+        saveToLocalStorage('tests');
+
         renderAdminView();
     }
 }
@@ -3038,7 +3083,7 @@ function populateReportsWeeksDropdown(year) {
     
     for (let w = 1; w <= 53; w++) {
         const { startStr, endStr } = getDatesOfWeek(year, w);
-        const startDate = new Date(startStr);
+        const startDate = parseLocalDate(startStr);
         if (w === 53 && startDate.getFullYear() > year) {
             break;
         }
@@ -3049,7 +3094,7 @@ function populateReportsWeeksDropdown(year) {
         const formatMonthDay = (date) => {
             return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         };
-        option.textContent = `Week ${w} (${formatMonthDay(startDate)} - ${formatMonthDay(new Date(endStr))})`;
+        option.textContent = `Week ${w} (${formatMonthDay(startDate)} - ${formatMonthDay(parseLocalDate(endStr))})`;
         weekSelect.appendChild(option);
     }
     
@@ -3087,6 +3132,18 @@ async function renderReportsView() {
         
         let actualBlocks = data.actualBlocks || [];
         let targetBlocks = data.targetBlocks || [];
+        
+        // Filter based on selected subject so metrics and grid always stay consistent
+        if (selectedSubject !== 'ALL') {
+            const isStandard = (sub) => ['Physics', 'Chemistry', 'Mathematics', 'English'].includes(sub);
+            if (selectedSubject === 'OTHER') {
+                actualBlocks = actualBlocks.filter(b => !isStandard(b.subject));
+                targetBlocks = targetBlocks.filter(b => !isStandard(b.subject));
+            } else {
+                actualBlocks = actualBlocks.filter(b => b.subject === selectedSubject);
+                targetBlocks = targetBlocks.filter(b => b.subject === selectedSubject);
+            }
+        }
         
         // Compute total actual minutes
         let totalActualMinutes = actualBlocks.reduce((sum, b) => sum + b.duration, 0);
@@ -3128,18 +3185,6 @@ async function renderReportsView() {
         document.getElementById('report-val-top-subject').textContent = topSubject;
         document.getElementById('report-val-top-subject-time').textContent = topSubject === 'None' ? '0 mins logged' : `${formatMinutes(topSubjectMins)} logged`;
         
-        // Now filter based on selected subject for grid rendering
-        if (selectedSubject !== 'ALL') {
-            const isStandard = (sub) => ['Physics', 'Chemistry', 'Mathematics', 'English'].includes(sub);
-            if (selectedSubject === 'OTHER') {
-                actualBlocks = actualBlocks.filter(b => !isStandard(b.subject));
-                targetBlocks = targetBlocks.filter(b => !isStandard(b.subject));
-            } else {
-                actualBlocks = actualBlocks.filter(b => b.subject === selectedSubject);
-                targetBlocks = targetBlocks.filter(b => b.subject === selectedSubject);
-            }
-        }
-        
         // Render Periodic Table Grid
         const gridContainer = document.getElementById('reports-periodic-grid-container');
         if (gridContainer) {
@@ -3159,9 +3204,10 @@ async function renderReportsView() {
                 });
             }
         }
-        renderTestReports(year, month, week, selectedSubject);
     } catch (error) {
         console.error("Error rendering reports view:", error);
+    } finally {
+        renderTestReports(year, month, week, selectedSubject);
     }
 }
 
@@ -3179,11 +3225,12 @@ function renderReportPeriodicCell(block, index, type) {
     
     cell.innerHTML = `
         <div class="periodic-number">${index + 1}</div>
-        <div class="periodic-time" style="color: ${colorHex}; font-weight: 700;">${dateFormatted}</div>
-        <div class="periodic-symbol" style="color: ${colorHex}; font-size: 1.25rem; font-weight: 800; margin-top: 18px;">${symbol}</div>
-        <div class="periodic-name" style="margin-top: 4px; font-weight: 600; font-size: 0.75rem;" title="${block.subject}">${block.subject}</div>
-        <div style="font-size: 0.65rem; color: var(--text-secondary); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; margin-top: 2px;" title="${block.details || ''}">
-            ${block.details || ''}
+        <div class="periodic-time" style="color: ${colorHex}; font-weight: 700;">${escapeHtml(dateFormatted)}</div>
+        <div class="periodic-symbol" style="color: ${colorHex}; font-size: 1.25rem; font-weight: 800; margin-top: 14px;">${escapeHtml(symbol)}</div>
+        <div class="periodic-name" style="margin-top: 2px; font-weight: 600; font-size: 0.75rem;" title="${escapeHtml(block.subject)}">${escapeHtml(block.subject)}</div>
+        <div style="font-size: 0.68rem; font-weight: 700; color: ${colorHex};">${escapeHtml(durationText)}</div>
+        <div style="font-size: 0.62rem; color: var(--text-secondary); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;" title="${escapeHtml(block.details || '')}">
+            ${escapeHtml(block.details || '')}
         </div>
     `;
     
@@ -3192,9 +3239,9 @@ function renderReportPeriodicCell(block, index, type) {
 
 function getTargetMinutesForDateRange(startDateStr, endDateStr, subjectFilter, userTimetableList) {
     let totalTargetMins = 0;
-    const start = new Date(startDateStr);
+    const start = parseLocalDate(startDateStr);
     start.setHours(0,0,0,0);
-    const end = new Date(endDateStr);
+    const end = parseLocalDate(endDateStr);
     end.setHours(0,0,0,0);
     
     const timeDiff = end.getTime() - start.getTime();
@@ -3204,7 +3251,7 @@ function getTargetMinutesForDateRange(startDateStr, endDateStr, subjectFilter, u
     for (let i = 0; i < numDays; i++) {
         const d = new Date(start);
         d.setDate(start.getDate() + i);
-        const dateStr = d.toISOString().split('T')[0];
+        const dateStr = formatLocalDate(d);
         const dayOfWeek = d.getDay();
         
         // Find sessions for this day
@@ -3359,11 +3406,11 @@ function updateAdminReportView() {
             card.innerHTML = `
                 <div class="log-item-info" style="width: 100%;">
                     <div class="log-subject-line">
-                        <span class="log-item-subject" style="color: ${getSubjectColorHex(log.subject)}; font-weight: 700;">${log.subject}</span>
+                        <span class="log-item-subject" style="color: ${getSubjectColorHex(log.subject)}; font-weight: 700;">${escapeHtml(log.subject)}</span>
                         <span class="log-item-duration">${formatMinutes(log.duration)}</span>
                     </div>
-                    <div style="font-size:0.8rem; color:var(--text-secondary);">${log.date}</div>
-                    <div class="log-item-topic" style="margin-top: 4px;">${log.topic}</div>
+                    <div style="font-size:0.8rem; color:var(--text-secondary);">${escapeHtml(log.date)}</div>
+                    <div class="log-item-topic" style="margin-top: 4px;">${escapeHtml(log.topic)}</div>
                 </div>
             `;
             logsContainer.appendChild(card);
@@ -3377,7 +3424,7 @@ function updateAdminReportView() {
         sessionsContainer.innerHTML = `<p style="text-align: center; color: var(--text-secondary); padding: 20px;">No sessions match the criteria.</p>`;
     } else {
         filteredSessions.forEach(session => {
-            const todayStr = new Date().toISOString().split('T')[0];
+            const todayStr = formatLocalDate(new Date());
             const isMissed = session.date && (session.date < todayStr) && !targetUserLogs.some(log => log.date === session.date && log.subject === session.subject);
             
             const card = document.createElement('div');
@@ -3389,14 +3436,14 @@ function updateAdminReportView() {
             card.innerHTML = `
                 <div class="log-item-info" style="width: 100%;">
                     <div class="log-subject-line" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-                        <span class="log-item-subject" style="color: ${getSubjectColorHex(session.subject)}; font-weight: 700;">${session.subject}</span>
+                        <span class="log-item-subject" style="color: ${getSubjectColorHex(session.subject)}; font-weight: 700;">${escapeHtml(session.subject)}</span>
                         <span style="display: flex; align-items: center; gap: 8px;">
                             ${isMissed ? `<span style="color: #ef4444; font-size: 0.75rem; font-weight: 800; background: rgba(239, 68, 68, 0.1); padding: 2px 6px; border-radius: 4px;"><i class="fa-solid fa-flag"></i> Missed</span>` : ''}
-                            <span class="log-item-duration" style="font-size: 0.8rem; color: var(--text-secondary);">${session.startTime} - ${session.endTime}</span>
+                            <span class="log-item-duration" style="font-size: 0.8rem; color: var(--text-secondary);">${escapeHtml(session.startTime)} - ${escapeHtml(session.endTime)}</span>
                         </span>
                     </div>
-                    <div style="font-size:0.8rem; color:var(--text-secondary);">${getDayName(session.day)} ${session.date || ''}</div>
-                    <div class="log-item-topic" style="margin-top: 4px;">${session.lesson || 'General Study'}</div>
+                    <div style="font-size:0.8rem; color:var(--text-secondary);">${escapeHtml(getDayName(session.day))} ${escapeHtml(session.date || '')}</div>
+                    <div class="log-item-topic" style="margin-top: 4px;">${escapeHtml(session.lesson || 'General Study')}</div>
                 </div>
             `;
             sessionsContainer.appendChild(card);
@@ -3435,14 +3482,14 @@ function updateAdminReportView() {
                 card.innerHTML = `
                     <div class="log-item-info" style="width: 100%;">
                         <div class="log-subject-line" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-                            <span class="log-item-subject" style="color: ${getSubjectColorHex(session.subject)}; font-weight: 700;">${session.subject}</span>
+                            <span class="log-item-subject" style="color: ${getSubjectColorHex(session.subject)}; font-weight: 700;">${escapeHtml(session.subject)}</span>
                             <span style="display: flex; align-items: center; gap: 8px;">
                                 <span style="color: #ef4444; font-size: 0.75rem; font-weight: 800; background: rgba(239, 68, 68, 0.1); padding: 2px 6px; border-radius: 4px;"><i class="fa-solid fa-flag"></i> Missed</span>
-                                <span class="log-item-duration" style="font-size: 0.8rem; color: var(--text-secondary);">${session.startTime} - ${session.endTime}</span>
+                                <span class="log-item-duration" style="font-size: 0.8rem; color: var(--text-secondary);">${escapeHtml(session.startTime)} - ${escapeHtml(session.endTime)}</span>
                             </span>
                         </div>
-                        <div style="font-size:0.8rem; color:var(--text-secondary);">${getDayName(session.day)} ${session.date || ''}</div>
-                        <div class="log-item-topic" style="margin-top: 4px;">${session.lesson || 'General Study'}</div>
+                        <div style="font-size:0.8rem; color:var(--text-secondary);">${escapeHtml(getDayName(session.day))} ${escapeHtml(session.date || '')}</div>
+                        <div class="log-item-topic" style="margin-top: 4px;">${escapeHtml(session.lesson || 'General Study')}</div>
                     </div>
                 `;
                 adminMissedContainer.appendChild(card);
@@ -3638,7 +3685,11 @@ function getMissedSessionsForUser(username, timetableList, logsList) {
     
     const missed = [];
     userSessions.forEach(session => {
-        const hasLog = userLogs.some(log => log.date === session.date && log.subject === session.subject && (username === 'ALL' ? log.username === session.username : true));
+        const hasLog = userLogs.some(log =>
+            log.date === session.date &&
+            (log.subject || '').toLowerCase() === (session.subject || '').toLowerCase() &&
+            (username === 'ALL' ? log.username === session.username : true)
+        );
         if (!hasLog) {
             missed.push(session);
         }
@@ -3836,6 +3887,36 @@ function exportToExcel(isAdmin = false) {
     }));
     const wsSessions = XLSX.utils.json_to_sheet(sessionsData);
     XLSX.utils.book_append_sheet(wb, wsSessions, "Timetable Schedule");
+    
+    // Sheet 4: Test Performance
+    const excelTests = getFilteredTestsForRange(targetUser, startDate, endDate, selectedSubject);
+    const todayStr = getTodayIndiaStr();
+    const testsData = excelTests.map((t, idx) => {
+        const hasMarks = t.marksObtained !== null && t.marksObtained !== undefined;
+        let status = 'Upcoming';
+        if (hasMarks) {
+            status = 'Completed';
+        } else if (t.examDate < todayStr) {
+            status = 'Awaiting Result';
+        }
+        const percent = (hasMarks && t.totalMarks > 0)
+            ? `${Math.round((t.marksObtained / t.totalMarks) * 100)}%`
+            : '-';
+
+        return {
+            "S.No": idx + 1,
+            "Subject": t.subject,
+            "Exam Name": t.examName,
+            "Exam Date": t.examDate,
+            "Total Marks": hasMarks ? t.totalMarks : '-',
+            "Marks Obtained": hasMarks ? t.marksObtained : '-',
+            "Percentage": percent,
+            "Status": status,
+            "Registered User": t.username
+        };
+    });
+    const wsTests = XLSX.utils.json_to_sheet(testsData);
+    XLSX.utils.book_append_sheet(wb, wsTests, "Test Performance");
     
     XLSX.writeFile(wb, `${filenamePrefix}_Report_${startDate}_to_${endDate}.xlsx`);
 }
@@ -4090,6 +4171,7 @@ function exportToPDF(isAdmin = false) {
         doc.setFontSize(10);
         doc.setTextColor(120, 120, 120);
         doc.text("No timetable sessions found matching the filters in this range.", 14, currentY + 8);
+        currentY += 14;
     } else {
         doc.autoTable({
             startY: currentY + 4,
@@ -4108,12 +4190,99 @@ function exportToPDF(isAdmin = false) {
                 6: { cellWidth: 50 }
             }
         });
+        currentY = doc.lastAutoTable.finalY + 12;
+    }
+
+    // Detailed Test Performance History Section
+    if (currentY > 230) {
+        doc.addPage();
+        currentY = 20;
+    }
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Test Performance History", 14, currentY);
+
+    const pdfTests = getFilteredTestsForRange(targetUser, startDate, endDate, selectedSubject);
+    const todayStr = getTodayIndiaStr();
+    const testsHead = [['#', 'Subject', 'Exam Name', 'Date', 'Total', 'Obtained', 'Percent', 'Status']];
+    const testsBody = pdfTests.map((t, idx) => {
+        const hasMarks = t.marksObtained !== null && t.marksObtained !== undefined;
+        let status = 'Upcoming';
+        if (hasMarks) {
+            status = 'Completed';
+        } else if (t.examDate < todayStr) {
+            status = 'Awaiting Result';
+        }
+        const percent = (hasMarks && t.totalMarks > 0)
+            ? `${Math.round((t.marksObtained / t.totalMarks) * 100)}%`
+            : '-';
+
+        return [
+            idx + 1,
+            t.subject,
+            t.examName,
+            t.examDate,
+            hasMarks ? t.totalMarks : '-',
+            hasMarks ? t.marksObtained : '-',
+            percent,
+            status
+        ];
+    });
+
+    if (testsBody.length === 0) {
+        doc.setFont("helvetica", "italic");
+        doc.setFontSize(10);
+        doc.setTextColor(120, 120, 120);
+        doc.text("No test performance records found matching the filters in this range.", 14, currentY + 8);
+    } else {
+        doc.autoTable({
+            startY: currentY + 4,
+            head: testsHead,
+            body: testsBody,
+            theme: 'grid',
+            headStyles: { fillColor: [99, 102, 241], textColor: 255 },
+            styles: { fontSize: 8 },
+            columnStyles: {
+                0: { cellWidth: 8 },
+                1: { cellWidth: 28 },
+                2: { cellWidth: 42 },
+                3: { cellWidth: 22 },
+                4: { cellWidth: 16 },
+                5: { cellWidth: 18 },
+                6: { cellWidth: 18 },
+                7: { cellWidth: 30 }
+            }
+        });
     }
     
     doc.save(`${filenamePrefix}_Report_${startDate}_to_${endDate}.pdf`);
 }
 
+function getFilteredTestsForRange(targetUser, startDate, endDate, selectedSubject) {
+    const baseTests = targetUser === 'ALL'
+        ? (AppState.tests || [])
+        : (AppState.tests || []).filter(t => t.username === targetUser);
+    const filtered = baseTests.filter(t => {
+        if (!t.examDate || t.examDate < startDate || t.examDate > endDate) return false;
+        if (selectedSubject !== 'ALL') {
+            const isStandard = ['Physics', 'Chemistry', 'Mathematics', 'English'].includes(t.subject);
+            if (selectedSubject === 'OTHER') {
+                if (isStandard) return false;
+            } else if (t.subject !== selectedSubject) return false;
+        }
+        return true;
+    });
+    filtered.sort((a, b) => a.examDate.localeCompare(b.examDate));
+    return filtered;
+}
+
+let _testTrackerInitialized = false;
+
 function initTestTracker() {
+    if (_testTrackerInitialized) return;
+    _testTrackerInitialized = true;
     const addTestForm = document.getElementById('form-add-test');
     const cancelEditBtn = document.getElementById('btn-cancel-edit-test');
 
@@ -4144,21 +4313,28 @@ function initTestTracker() {
                 // Check if marks fields are visible
                 const marksFields = document.getElementById('test-marks-fields');
                 if (marksFields && marksFields.style.display !== 'none') {
-                    const obtainedVal = document.getElementById('test-obtained').value;
-                    const totalVal = document.getElementById('test-total').value;
+                    const obtainedVal = document.getElementById('test-obtained').value.trim();
+                    const totalVal = document.getElementById('test-total').value.trim();
 
-                    if (obtainedVal !== '' && totalVal !== '') {
-                        const obtained = parseInt(obtainedVal, 10);
-                        const total = parseInt(totalVal, 10);
-
-                        if (isNaN(obtained) || obtained < 0 || isNaN(total) || total <= 0 || obtained > total) {
-                            alert(`Please enter a valid obtained score (0 to ${total}) and total marks.`);
-                            return;
-                        }
-
-                        test.marksObtained = obtained;
-                        test.totalMarks = total;
+                    if (obtainedVal === '' || totalVal === '') {
+                        alert("Please enter both Obtained Marks and Total Marks.");
+                        return;
                     }
+
+                    const obtained = parseInt(obtainedVal, 10);
+                    const total = parseInt(totalVal, 10);
+
+                    if (isNaN(total) || total <= 0) {
+                        alert("Please enter valid Total Marks (greater than 0).");
+                        return;
+                    }
+                    if (isNaN(obtained) || obtained < 0 || obtained > total) {
+                        alert(`Please enter a valid obtained score (0 to ${total}).`);
+                        return;
+                    }
+
+                    test.marksObtained = obtained;
+                    test.totalMarks = total;
                 }
 
                 saveToLocalStorage('tests');
@@ -4249,16 +4425,16 @@ function renderTestsView() {
     }
 
     // Sort by date ascending so upcoming tests appear first
-    userTests.sort((a, b) => new Date(a.examDate) - new Date(b.examDate));
+    userTests.sort((a, b) => (a.examDate || '').localeCompare(b.examDate || ''));
 
-    const todayIndia = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-    const todayStr = `${todayIndia.getFullYear()}-${String(todayIndia.getMonth() + 1).padStart(2, '0')}-${String(todayIndia.getDate()).padStart(2, '0')}`;
+    const todayStr = getTodayIndiaStr();
 
     userTests.forEach(t => {
+        const hasMarks = t.marksObtained !== null && t.marksObtained !== undefined;
         let statusText = 'Upcoming';
         let badgeClass = 'badge-upcoming';
 
-        if (t.marksObtained !== null && t.marksObtained !== undefined) {
+        if (hasMarks) {
             statusText = 'Completed';
             badgeClass = 'badge-completed';
         } else if (t.examDate < todayStr) {
@@ -4266,13 +4442,12 @@ function renderTestsView() {
             badgeClass = 'badge-awaiting';
         }
 
-        const percent = (t.marksObtained !== null && t.marksObtained !== undefined)
+        const percent = (hasMarks && t.totalMarks > 0)
             ? `${Math.round((t.marksObtained / t.totalMarks) * 100)}%`
             : '-';
 
-        const totalDisplay = (t.marksObtained !== null && t.marksObtained !== undefined)
-            ? t.totalMarks
-            : '-';
+        const totalDisplay = hasMarks ? t.totalMarks : '-';
+        const obtainedDisplay = hasMarks ? t.marksObtained : '-';
 
         const tr = document.createElement('tr');
         tr.style.borderBottom = '1px solid var(--border-color)';
@@ -4280,14 +4455,14 @@ function renderTestsView() {
         tr.innerHTML = `
             <td style="padding: 12px 8px; font-weight: 500; color: var(--text-primary);">${escapeHtml(t.subject)}</td>
             <td style="padding: 12px 8px; color: var(--text-primary);">${escapeHtml(t.examName)}</td>
-            <td style="padding: 12px 8px; color: var(--text-secondary);">${t.examDate}</td>
+            <td style="padding: 12px 8px; color: var(--text-secondary);">${escapeHtml(t.examDate)}</td>
             <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${totalDisplay}</td>
-            <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${t.marksObtained !== null ? t.marksObtained : '-'}</td>
+            <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${obtainedDisplay}</td>
             <td style="padding: 12px 8px; text-align: center; color: var(--accent-primary); font-weight: 700;">${percent}</td>
             <td style="padding: 12px 8px; text-align: center;"><span class="badge ${badgeClass}">${statusText}</span></td>
             <td style="padding: 12px 8px; text-align: right;">
                 <div style="display: flex; justify-content: flex-end; gap: 8px;">
-                    <button class="btn btn-secondary btn-update-marks" style="padding: 4px 8px; min-height: 0; font-size: 0.75rem; border-radius: 6px;"><i class="fa-solid fa-pen-to-square"></i> Enter Marks</button>
+                    <button class="btn btn-secondary btn-update-marks" style="padding: 4px 8px; min-height: 0; font-size: 0.75rem; border-radius: 6px;"><i class="fa-solid fa-pen-to-square"></i> ${statusText === 'Upcoming' ? 'Edit' : (hasMarks ? 'Edit Marks' : 'Enter Marks')}</button>
                     <button class="btn btn-secondary btn-delete-test" style="padding: 4px 8px; min-height: 0; font-size: 0.75rem; border-radius: 6px; color: #ef4444;" title="Delete"><i class="fa-solid fa-trash"></i></button>
                 </div>
             </td>
@@ -4306,16 +4481,17 @@ function renderTestsView() {
             const obtainedInput = document.getElementById('test-obtained');
             const totalInput = document.getElementById('test-total');
 
-            const isPast = test.examDate < todayStr;
+            const testHasMarks = test.marksObtained !== null && test.marksObtained !== undefined;
+            const showMarks = (test.examDate < todayStr) || testHasMarks;
 
             if (marksFields && obtainedInput && totalInput) {
-                if (isPast) {
+                if (showMarks) {
                     marksFields.style.display = 'flex';
                     marksFields.classList.remove('hide');
                     obtainedInput.required = true;
                     totalInput.required = true;
-                    obtainedInput.value = test.marksObtained !== null ? test.marksObtained : '';
-                    totalInput.value = test.marksObtained !== null ? test.totalMarks : '';
+                    obtainedInput.value = testHasMarks ? test.marksObtained : '';
+                    totalInput.value = testHasMarks ? test.totalMarks : '';
                     obtainedInput.focus();
                 } else {
                     marksFields.style.display = 'none';
@@ -4330,12 +4506,12 @@ function renderTestsView() {
 
             const formTitle = document.getElementById('test-form-title');
             if (formTitle) {
-                formTitle.innerHTML = `<i class="fa-solid fa-pen-to-square" style="color: var(--accent-primary);"></i> ${isPast ? 'Enter Test Marks' : 'Edit Scheduled Test'}`;
+                formTitle.innerHTML = `<i class="fa-solid fa-pen-to-square" style="color: var(--accent-primary);"></i> ${showMarks ? 'Enter Test Marks' : 'Edit Scheduled Test'}`;
             }
 
             const submitText = document.getElementById('text-submit-test');
             if (submitText) {
-                submitText.textContent = isPast ? 'Save Marks' : 'Update Test';
+                submitText.textContent = showMarks ? 'Save Marks' : 'Update Test';
             }
 
             const submitBtn = document.getElementById('btn-submit-test');
@@ -4385,11 +4561,11 @@ function renderTestReports(year, month, week, selectedSubject) {
     // Filter by timeframe
     let filteredTests = [];
     if (AppState.reportPeriod === 'week') {
-        const { startStr, endStr } = getDatesOfWeek(year, parseInt(week, 10));
-        filteredTests = userTests.filter(t => t.examDate >= startStr && t.examDate <= endStr);
+        const { startStr, endStr } = getDatesOfWeek(parseInt(year, 10), parseInt(week, 10));
+        filteredTests = userTests.filter(t => t.examDate && t.examDate >= startStr && t.examDate <= endStr);
     } else {
         const prefix = `${year}-${String(month).padStart(2, '0')}`;
-        filteredTests = userTests.filter(t => t.examDate.startsWith(prefix));
+        filteredTests = userTests.filter(t => t.examDate && t.examDate.startsWith(prefix));
     }
 
     // Filter by subject
@@ -4403,14 +4579,13 @@ function renderTestReports(year, month, week, selectedSubject) {
     }
 
     // Sort by date ascending
-    filteredTests.sort((a, b) => new Date(a.examDate) - new Date(b.examDate));
+    filteredTests.sort((a, b) => a.examDate.localeCompare(b.examDate));
 
-    const todayIndia = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-    const todayStr = `${todayIndia.getFullYear()}-${String(todayIndia.getMonth() + 1).padStart(2, '0')}-${String(todayIndia.getDate()).padStart(2, '0')}`;
+    const todayStr = getTodayIndiaStr();
 
     const totalTracked = filteredTests.length;
-    const completedTests = filteredTests.filter(t => t.marksObtained !== null && t.marksObtained !== undefined);
-    const awaitingResult = filteredTests.filter(t => t.marksObtained === null && t.examDate < todayStr).length;
+    const completedTests = filteredTests.filter(t => t.marksObtained !== null && t.marksObtained !== undefined && t.totalMarks > 0);
+    const awaitingResult = filteredTests.filter(t => (t.marksObtained === null || t.marksObtained === undefined) && t.examDate < todayStr).length;
 
     // Metrics calculations
     let avgScoreText = '-';
@@ -4451,10 +4626,11 @@ function renderTestReports(year, month, week, selectedSubject) {
     }
 
     filteredTests.forEach(t => {
+        const hasMarks = t.marksObtained !== null && t.marksObtained !== undefined;
         let statusText = 'Upcoming';
         let badgeClass = 'badge-upcoming';
 
-        if (t.marksObtained !== null && t.marksObtained !== undefined) {
+        if (hasMarks) {
             statusText = 'Completed';
             badgeClass = 'badge-completed';
         } else if (t.examDate < todayStr) {
@@ -4462,13 +4638,12 @@ function renderTestReports(year, month, week, selectedSubject) {
             badgeClass = 'badge-awaiting';
         }
 
-        const percent = (t.marksObtained !== null && t.marksObtained !== undefined)
+        const percent = (hasMarks && t.totalMarks > 0)
             ? `${Math.round((t.marksObtained / t.totalMarks) * 100)}%`
             : '-';
 
-        const totalDisplay = (t.marksObtained !== null && t.marksObtained !== undefined)
-            ? t.totalMarks
-            : '-';
+        const totalDisplay = hasMarks ? t.totalMarks : '-';
+        const obtainedDisplay = hasMarks ? t.marksObtained : '-';
 
         const tr = document.createElement('tr');
         tr.style.borderBottom = '1px solid var(--border-color)';
@@ -4476,9 +4651,9 @@ function renderTestReports(year, month, week, selectedSubject) {
         tr.innerHTML = `
             <td style="padding: 12px 8px; font-weight: 500; color: var(--text-primary);">${escapeHtml(t.subject)}</td>
             <td style="padding: 12px 8px; color: var(--text-primary);">${escapeHtml(t.examName)}</td>
-            <td style="padding: 12px 8px; color: var(--text-secondary);">${t.examDate}</td>
+            <td style="padding: 12px 8px; color: var(--text-secondary);">${escapeHtml(t.examDate)}</td>
             <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${totalDisplay}</td>
-            <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${t.marksObtained !== null ? t.marksObtained : '-'}</td>
+            <td style="padding: 12px 8px; text-align: center; color: var(--text-primary); font-weight: 600;">${obtainedDisplay}</td>
             <td style="padding: 12px 8px; text-align: center; color: var(--accent-primary); font-weight: 700;">${percent}</td>
             <td style="padding: 12px 8px; text-align: center;"><span class="badge ${badgeClass}">${statusText}</span></td>
         `;

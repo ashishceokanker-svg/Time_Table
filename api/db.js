@@ -9,6 +9,32 @@ if (!process.env.POSTGRES_URL) {
 
 const LOCAL_DB_PATH = path.join(process.cwd(), 'local_db.json');
 
+function formatDateYMD(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function parseDateYMD(dateStr) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return new Date(y, m - 1, d);
+}
+
+function getISOWeekRange(year, week) {
+    const simple = new Date(year, 0, 1 + (week - 1) * 7);
+    const dayOfWeek = simple.getDay();
+    const ISOweekStart = new Date(simple);
+    if (dayOfWeek <= 4) {
+        ISOweekStart.setDate(simple.getDate() - simple.getDay() + 1);
+    } else {
+        ISOweekStart.setDate(simple.getDate() + 8 - simple.getDay());
+    }
+    const ISOweekEnd = new Date(ISOweekStart);
+    ISOweekEnd.setDate(ISOweekStart.getDate() + 6);
+    return {
+        startDate: formatDateYMD(ISOweekStart),
+        endDate: formatDateYMD(ISOweekEnd)
+    };
+}
+
 async function initDb(c) {
     await c.query(`
         CREATE TABLE IF NOT EXISTS users (username VARCHAR(100) PRIMARY KEY, password_hash TEXT NOT NULL, class_grade VARCHAR(50) NOT NULL, role VARCHAR(50) NOT NULL, status VARCHAR(50) NOT NULL, profile_photo TEXT);
@@ -18,10 +44,6 @@ async function initDb(c) {
         ALTER TABLE timetable ADD COLUMN IF NOT EXISTS color VARCHAR(50);
         ALTER TABLE timetable ADD COLUMN IF NOT EXISTS notes TEXT;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_photo TEXT;
-        DELETE FROM logs WHERE LOWER(username) = 'ayush';
-        DELETE FROM timetable WHERE LOWER(username) = 'ayush';
-        DELETE FROM users WHERE LOWER(username) = 'ayush';
-        DELETE FROM tests WHERE LOWER(username) = 'ayush';
     `);
 }
 
@@ -47,22 +69,12 @@ module.exports = async (req, res) => {
                 
                 if (year) {
                     if (week) {
-                        const simple = new Date(parseInt(year), 0, 1 + (parseInt(week) - 1) * 7);
-                        const dayOfWeek = simple.getDay();
-                        const ISOweekStart = new Date(simple);
-                        if (dayOfWeek <= 4) {
-                            ISOweekStart.setDate(simple.getDate() - simple.getDay() + 1);
-                        } else {
-                            ISOweekStart.setDate(simple.getDate() + 8 - simple.getDay());
-                        }
-                        const ISOweekEnd = new Date(ISOweekStart);
-                        ISOweekEnd.setDate(ISOweekStart.getDate() + 6);
-                        
-                        startDate = ISOweekStart.toISOString().split('T')[0];
-                        endDate = ISOweekEnd.toISOString().split('T')[0];
+                        const range = getISOWeekRange(parseInt(year, 10), parseInt(week, 10));
+                        startDate = range.startDate;
+                        endDate = range.endDate;
                     } else if (month) {
-                        const m = parseInt(month);
-                        const y = parseInt(year);
+                        const m = parseInt(month, 10);
+                        const y = parseInt(year, 10);
                         startDate = `${y}-${String(m).padStart(2, '0')}-01`;
                         const lastDay = new Date(y, m, 0).getDate();
                         endDate = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
@@ -126,12 +138,12 @@ module.exports = async (req, res) => {
                 
                 function getDatesForWeekday(startStr, endStr, weekday) {
                     const dates = [];
-                    const start = new Date(startStr);
-                    const end = new Date(endStr);
+                    const start = parseDateYMD(startStr);
+                    const end = parseDateYMD(endStr);
                     let current = new Date(start);
                     while (current <= end) {
                         if (current.getDay() === weekday) {
-                            dates.push(current.toISOString().split('T')[0]);
+                            dates.push(formatDateYMD(current));
                         }
                         current.setDate(current.getDate() + 1);
                     }
@@ -205,26 +217,14 @@ module.exports = async (req, res) => {
             let endDate = null;
 
             if (year && month) {
-                const y = parseInt(year);
-                const m = parseInt(month);
+                const y = parseInt(year, 10);
+                const m = parseInt(month, 10);
                 startDate = `${y}-${String(m).padStart(2, '0')}-01`;
-                endDate = `${y}-${String(m).padStart(2, '0')}-${new Date(y, m, 0).getDate()}`;
+                endDate = `${y}-${String(m).padStart(2, '0')}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
             } else if (year && week) {
-                const y = parseInt(year);
-                const w = parseInt(week);
-                const simple = new Date(y, 0, 1 + (w - 1) * 7);
-                const dayOfWeek = simple.getDay();
-                const ISOweekStart = new Date(simple);
-                if (dayOfWeek <= 4) {
-                    ISOweekStart.setDate(simple.getDate() - simple.getDay() + 1);
-                } else {
-                    ISOweekStart.setDate(simple.getDate() + 8 - simple.getDay());
-                }
-                const ISOweekEnd = new Date(ISOweekStart);
-                ISOweekEnd.setDate(ISOweekStart.getDate() + 6);
-                
-                startDate = ISOweekStart.toISOString().split('T')[0];
-                endDate = ISOweekEnd.toISOString().split('T')[0];
+                const range = getISOWeekRange(parseInt(year, 10), parseInt(week, 10));
+                startDate = range.startDate;
+                endDate = range.endDate;
             }
 
             if (useDb) {
@@ -397,12 +397,22 @@ module.exports = async (req, res) => {
                         } else if (key === 'tests') {
                             const ids = data.map(t => t.id);
                             for (const t of data) {
+                                const totalMarks = parseInt(t.totalMarks, 10);
+                                const marksObtained = (t.marksObtained !== undefined && t.marksObtained !== null && t.marksObtained !== '')
+                                    ? parseInt(t.marksObtained, 10)
+                                    : null;
+                                if (!t.id || !t.username || !t.subject || !t.examName || !t.examDate || isNaN(totalMarks) || totalMarks <= 0) {
+                                    throw new Error(`Validation Error: Invalid test record fields.`);
+                                }
+                                if (marksObtained !== null && (isNaN(marksObtained) || marksObtained < 0 || marksObtained > totalMarks)) {
+                                    throw new Error(`Validation Error: Obtained marks (${marksObtained}) must be between 0 and ${totalMarks}.`);
+                                }
                                 await c.query(`
                                     INSERT INTO tests (id, username, subject, exam_name, exam_date, total_marks, marks_obtained) 
                                     VALUES ($1, $2, $3, $4, $5, $6, $7) 
                                     ON CONFLICT (id) 
                                     DO UPDATE SET username = EXCLUDED.username, subject = EXCLUDED.subject, exam_name = EXCLUDED.exam_name, exam_date = EXCLUDED.exam_date, total_marks = EXCLUDED.total_marks, marks_obtained = EXCLUDED.marks_obtained
-                                `, [t.id, t.username, t.subject, t.examName, t.examDate, t.totalMarks, t.marksObtained !== undefined ? t.marksObtained : null]);
+                                `, [t.id, t.username, t.subject, t.examName, t.examDate, totalMarks, marksObtained]);
                             }
                             if (ids.length > 0) {
                                 await c.query("DELETE FROM tests WHERE id NOT IN (SELECT unnest($1::varchar[]))", [ids]);

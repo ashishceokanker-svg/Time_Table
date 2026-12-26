@@ -11,7 +11,7 @@
     <!-- FontAwesome for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Main Stylesheet -->
-    <link rel="stylesheet" href="styles.css?v=1.0.3">
+    <link rel="stylesheet" href="styles.css?v=1.0.5">
 </head>
 <body>
     <!-- Cloud Database Loading Overlay -->
@@ -152,12 +152,17 @@
 
                 <!-- Missed Study Log Alerts -->
                 <div class="card missed-schedules-card" id="missed-schedules-dashboard-card" style="margin-bottom: 24px; border-left: 4px solid #ef4444;">
-                    <div class="card-header" style="background: rgba(239, 68, 68, 0.05); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(239, 68, 68, 0.1);">
+                    <div class="card-header" style="background: rgba(239, 68, 68, 0.05); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(239, 68, 68, 0.1); gap: 12px;">
                         <h3 style="color: #ef4444; margin: 0; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-triangle-exclamation"></i> Missed Study Schedules</h3>
-                        <span class="badge" id="missed-schedules-dashboard-badge" style="background-color: #ef4444; color: white; padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">0 Missed</span>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="badge" id="missed-schedules-dashboard-badge" style="background-color: #ef4444; color: white; padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">0 Missed</span>
+                            <button type="button" id="btn-toggle-missed-alerts" class="btn btn-secondary" style="padding: 4px 10px; min-height: 0; font-size: 0.75rem; border-radius: 6px;" title="Collapse / Expand">
+                                <i class="fa-solid fa-chevron-up"></i>
+                            </button>
+                        </div>
                     </div>
-                    <div class="card-body">
-                        <div class="missed-schedules-list" id="missed-schedules-dashboard-container" style="display: flex; flex-direction: column; gap: 12px; padding: 8px 0;">
+                    <div class="card-body" id="missed-schedules-dashboard-body">
+                        <div class="missed-schedules-list" id="missed-schedules-dashboard-container" style="display: flex; flex-direction: column; gap: 10px; padding: 4px 4px 4px 0; max-height: 220px; overflow-y: auto;">
                             <!-- Dynamic missed schedules -->
                         </div>
                     </div>
@@ -276,6 +281,7 @@
                             </div>
                         </div>
                     </div>
+                </div>
             </section>
 
             <!-- Timetable View -->
@@ -299,6 +305,7 @@
                             <option value="2025">2025</option>
                             <option value="2026" selected>2026</option>
                             <option value="2027">2027</option>
+                            <option value="2028">2028</option>
                         </select>
                     </div>
                     
@@ -544,6 +551,7 @@
                                 <option value="2025">2025</option>
                                 <option value="2026" selected>2026</option>
                                 <option value="2027">2027</option>
+                                <option value="2028">2028</option>
                             </select>
                         </div>
                         
@@ -1216,8 +1224,8 @@
                     </div>
                 </form>
             </div>
-
-
+        </div>
+    </div>
 
     <!-- External Libraries for Export -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -1225,6 +1233,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
 
     <!-- Main JavaScript Logic -->
-    <script src="app.js?v=1.0.3"></script>
+    <script src="app.js?v=1.0.5"></script>
 </body>
 </html>
