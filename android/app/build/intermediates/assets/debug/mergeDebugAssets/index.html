@@ -11,7 +11,7 @@
     <!-- FontAwesome for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Main Stylesheet -->
-    <link rel="stylesheet" href="styles.css?v=1.0.5">
+    <link rel="stylesheet" href="styles.css?v=1.0.6">
 </head>
 <body>
     <!-- Cloud Database Loading Overlay -->
@@ -152,10 +152,21 @@
 
                 <!-- Missed Study Log Alerts -->
                 <div class="card missed-schedules-card" id="missed-schedules-dashboard-card" style="margin-bottom: 24px; border-left: 4px solid #ef4444;">
-                    <div class="card-header" style="background: rgba(239, 68, 68, 0.05); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(239, 68, 68, 0.1); gap: 12px;">
+                    <div class="card-header" style="background: rgba(239, 68, 68, 0.05); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; border-bottom: 1px solid rgba(239, 68, 68, 0.1); gap: 10px;">
                         <h3 style="color: #ef4444; margin: 0; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-triangle-exclamation"></i> Missed Study Schedules</h3>
-                        <div style="display: flex; align-items: center; gap: 8px;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <select id="missed-alerts-filter" class="filter-select" style="padding: 4px 8px; font-size: 0.75rem; min-height: 0;" title="Filter missed alerts by time range">
+                                <option value="7" selected>Last 7 Days</option>
+                                <option value="30">Last 30 Days</option>
+                                <option value="all">All Time</option>
+                            </select>
                             <span class="badge" id="missed-schedules-dashboard-badge" style="background-color: #ef4444; color: white; padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">0 Missed</span>
+                            <button type="button" id="btn-clear-missed-alerts" class="btn btn-secondary hide" style="padding: 4px 10px; min-height: 0; font-size: 0.72rem; border-radius: 6px; color: #ef4444;" title="Dismiss all visible missed alerts (keeps timetable history intact)">
+                                <i class="fa-solid fa-check-double"></i> Dismiss All
+                            </button>
+                            <button type="button" id="btn-restore-missed-alerts" class="btn btn-secondary hide" style="padding: 4px 10px; min-height: 0; font-size: 0.72rem; border-radius: 6px;" title="Restore dismissed missed alerts">
+                                <i class="fa-solid fa-rotate-left"></i> Restore
+                            </button>
                             <button type="button" id="btn-toggle-missed-alerts" class="btn btn-secondary" style="padding: 4px 10px; min-height: 0; font-size: 0.75rem; border-radius: 6px;" title="Collapse / Expand">
                                 <i class="fa-solid fa-chevron-up"></i>
                             </button>
@@ -1233,6 +1244,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
 
     <!-- Main JavaScript Logic -->
-    <script src="app.js?v=1.0.5"></script>
+    <script src="app.js?v=1.0.6"></script>
 </body>
 </html>

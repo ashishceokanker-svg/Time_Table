@@ -641,7 +641,49 @@ function setupEventListeners() {
         });
     }
 
-    // Dashboard Missed Alerts Collapse/Expand Toggle
+    // Dashboard Missed Alerts Controls (Filter, Dismiss All, Restore, Collapse/Expand)
+    const missedFilterSelect = document.getElementById('missed-alerts-filter');
+    if (missedFilterSelect) {
+        const savedMissedFilter = localStorage.getItem('anti_gravity_missed_filter');
+        if (savedMissedFilter && ['7', '30', 'all'].includes(savedMissedFilter)) {
+            missedFilterSelect.value = savedMissedFilter;
+        }
+        missedFilterSelect.addEventListener('change', () => {
+            try {
+                localStorage.setItem('anti_gravity_missed_filter', missedFilterSelect.value);
+            } catch (e) {}
+            renderMissedSchedulesDashboard();
+        });
+    }
+
+    const btnClearMissed = document.getElementById('btn-clear-missed-alerts');
+    if (btnClearMissed) {
+        btnClearMissed.addEventListener('click', () => {
+            if (!AppState.currentUser) return;
+            const visibleMissed = getFilteredDashboardMissedSessions();
+            if (visibleMissed.length === 0) return;
+            if (!confirm(`Dismiss all ${visibleMissed.length} displayed missed alerts from the dashboard?\n(Your timetable history and reports will remain safe.)`)) {
+                return;
+            }
+            const dismissed = getDismissedMissedKeys();
+            visibleMissed.forEach(s => dismissed.add(getMissedAlertKey(s)));
+            saveDismissedMissedKeys(dismissed);
+            renderMissedSchedulesDashboard();
+        });
+    }
+
+    const btnRestoreMissed = document.getElementById('btn-restore-missed-alerts');
+    if (btnRestoreMissed) {
+        btnRestoreMissed.addEventListener('click', () => {
+            if (!AppState.currentUser) return;
+            const prefix = `${AppState.currentUser.username}::`;
+            const dismissed = getDismissedMissedKeys();
+            const kept = new Set([...dismissed].filter(k => !k.startsWith(prefix)));
+            saveDismissedMissedKeys(kept);
+            renderMissedSchedulesDashboard();
+        });
+    }
+
     const btnToggleMissed = document.getElementById('btn-toggle-missed-alerts');
     const missedBody = document.getElementById('missed-schedules-dashboard-body');
     if (btnToggleMissed && missedBody) {
@@ -1630,21 +1672,88 @@ function renderDashboardView() {
     renderSubjectPieChart(subjectMinutes);
 }
 
+const DISMISSED_MISSED_KEY = 'anti_gravity_dismissed_missed';
+
+function getMissedAlertKey(session) {
+    const owner = session.username || (AppState.currentUser ? AppState.currentUser.username : '');
+    const viewer = AppState.currentUser ? AppState.currentUser.username : owner;
+    return `${viewer}::${session.id || ''}::${session.date || ''}`;
+}
+
+function getDismissedMissedKeys() {
+    try {
+        const raw = localStorage.getItem(DISMISSED_MISSED_KEY);
+        if (!raw) return new Set();
+        const arr = JSON.parse(raw);
+        return Array.isArray(arr) ? new Set(arr) : new Set();
+    } catch (e) {
+        return new Set();
+    }
+}
+
+function saveDismissedMissedKeys(keySet) {
+    try {
+        localStorage.setItem(DISMISSED_MISSED_KEY, JSON.stringify(Array.from(keySet)));
+    } catch (e) {
+        console.warn('Could not save dismissed missed alerts:', e);
+    }
+}
+
+function getFilteredDashboardMissedSessions() {
+    if (!AppState.currentUser) return [];
+    const allMissed = getMissedSessionsForUser(AppState.currentUser.username, AppState.timetable, AppState.logs);
+    const dismissed = getDismissedMissedKeys();
+    const filterEl = document.getElementById('missed-alerts-filter');
+    const filterVal = (filterEl && filterEl.value) ? filterEl.value : '7';
+
+    let cutoffDate = null;
+    if (filterVal !== 'all') {
+        const days = parseInt(filterVal, 10);
+        if (!isNaN(days) && days > 0) {
+            cutoffDate = getOffsetDateString(days);
+        }
+    }
+
+    return allMissed.filter(session => {
+        if (dismissed.has(getMissedAlertKey(session))) return false;
+        if (cutoffDate && session.date < cutoffDate) return false;
+        return true;
+    });
+}
+
 function renderMissedSchedulesDashboard() {
     if (!AppState.currentUser) return;
-    const missedSessions = getMissedSessionsForUser(AppState.currentUser.username, AppState.timetable, AppState.logs);
+    const missedSessions = getFilteredDashboardMissedSessions();
+    const dismissed = getDismissedMissedKeys();
+    const userPrefix = `${AppState.currentUser.username}::`;
+    const hasDismissedForUser = Array.from(dismissed).some(k => k.startsWith(userPrefix));
+
     const missedCard = document.getElementById('missed-schedules-dashboard-card');
     const missedContainer = document.getElementById('missed-schedules-dashboard-container');
     const missedBadge = document.getElementById('missed-schedules-dashboard-badge');
+    const btnClear = document.getElementById('btn-clear-missed-alerts');
+    const btnRestore = document.getElementById('btn-restore-missed-alerts');
     
+    if (btnClear) {
+        btnClear.classList.toggle('hide', missedSessions.length === 0);
+    }
+    if (btnRestore) {
+        btnRestore.classList.toggle('hide', !hasDismissedForUser);
+    }
+
     if (missedCard && missedContainer && missedBadge) {
         if (missedSessions.length === 0) {
+            const filterEl = document.getElementById('missed-alerts-filter');
+            const filterVal = filterEl ? filterEl.value : '7';
+            const rangeNote = filterVal === 'all'
+                ? 'You have no pending missed alerts.'
+                : `No missed alerts in the last ${filterVal} days.`;
             missedBadge.textContent = `0 Missed`;
             missedContainer.innerHTML = `
-                <div class="empty-state" style="text-align: center; padding: 24px; color: var(--text-secondary);">
-                    <i class="fa-solid fa-circle-check" style="color: var(--accent-success, #10b981); font-size: 2rem; margin-bottom: 8px;"></i>
-                    <p style="font-weight: 600; font-size: 0.95rem; margin: 0; color: var(--text-primary);">All schedules caught up!</p>
-                    <p style="font-size: 0.8rem; margin: 4px 0 0 0;">You have logged study hours for all past sessions.</p>
+                <div class="empty-state" style="text-align: center; padding: 20px; color: var(--text-secondary);">
+                    <i class="fa-solid fa-circle-check" style="color: var(--accent-success, #10b981); font-size: 1.8rem; margin-bottom: 6px;"></i>
+                    <p style="font-weight: 600; font-size: 0.92rem; margin: 0; color: var(--text-primary);">All schedules caught up!</p>
+                    <p style="font-size: 0.78rem; margin: 4px 0 0 0;">${rangeNote}</p>
                 </div>
             `;
         } else {
@@ -1658,17 +1767,26 @@ function renderMissedSchedulesDashboard() {
                 item.style.background = 'rgba(239, 68, 68, 0.02)';
                 item.innerHTML = `
                     <div class="log-item-info" style="width: 100%;">
-                        <div class="log-subject-line" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                        <div class="log-subject-line" style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 8px;">
                             <span class="log-item-subject" style="color: ${getSubjectColorHex(session.subject)}; font-weight: 700;">${escapeHtml(session.subject)}</span>
-                            <span style="display: flex; align-items: center; gap: 8px;">
-                                <span style="color: #ef4444; font-size: 0.75rem; font-weight: 800; background: rgba(239, 68, 68, 0.1); padding: 2px 6px; border-radius: 4px;"><i class="fa-solid fa-flag"></i> Missed</span>
-                                <span class="log-item-duration" style="font-size: 0.8rem; color: var(--text-secondary);">${escapeHtml(session.startTime)} - ${escapeHtml(session.endTime)}</span>
+                            <span style="display: flex; align-items: center; gap: 6px;">
+                                <span style="color: #ef4444; font-size: 0.72rem; font-weight: 800; background: rgba(239, 68, 68, 0.1); padding: 2px 6px; border-radius: 4px;"><i class="fa-solid fa-flag"></i> Missed</span>
+                                <span class="log-item-duration" style="font-size: 0.78rem; color: var(--text-secondary);">${escapeHtml(session.startTime)} - ${escapeHtml(session.endTime)}</span>
+                                <button type="button" class="btn btn-secondary btn-dismiss-missed" style="padding: 2px 6px; min-height: 0; font-size: 0.7rem; border-radius: 4px; color: var(--text-secondary);" title="Dismiss this alert">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
                             </span>
                         </div>
                         <div style="font-size:0.75rem; color:var(--text-secondary); margin-top: 2px;">Scheduled Date: ${escapeHtml(session.date)}</div>
                         <div class="log-item-topic" style="margin-top: 4px; font-size: 0.85rem;">Topic: ${escapeHtml(session.lesson || 'General Study')}</div>
                     </div>
                 `;
+                item.querySelector('.btn-dismiss-missed').addEventListener('click', () => {
+                    const updated = getDismissedMissedKeys();
+                    updated.add(getMissedAlertKey(session));
+                    saveDismissedMissedKeys(updated);
+                    renderMissedSchedulesDashboard();
+                });
                 missedContainer.appendChild(item);
             });
         }
